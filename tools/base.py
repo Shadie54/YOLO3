@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
 from PyQt6.QtWidgets import QGraphicsEllipseItem
-from PyQt6.QtGui import QPen, QCursor, QBrush
+from PyQt6.QtGui import QPen, QCursor, QBrush, QColor
 from PyQt6.QtCore import Qt
 
 if TYPE_CHECKING:
@@ -37,6 +37,10 @@ class BaseTool(ABC):
 
     def mouseDoubleClick(self, tm: "ToolManager", event):
         """Voliteľné — pre editovanie finalizovaných objektov."""
+        pass
+
+    def on_activate(self, tm):
+        """Volá sa pri aktivácii nástroja."""
         pass
 
     def on_deactivate(self, tm: "ToolManager"):
@@ -99,8 +103,7 @@ class BaseTool(ABC):
     @staticmethod
     def build_pen(tm: "ToolManager", color=Qt.GlobalColor.black) -> QPen:
         """Vytvorí štandardné pero podľa aktuálnych nastavení tm."""
-        from PyQt6.QtGui import QPen, QColor
-        pen = QPen(QColor(color) if not isinstance(color, QPen) else color, tm.brush_size)
+        pen = QPen(QColor(color), tm.brush_size)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         return pen

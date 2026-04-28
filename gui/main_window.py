@@ -137,9 +137,79 @@ class MainWindow(QMainWindow):
         group = QActionGroup(self)
         group.setExclusive(True)
 
-        # --- Nástroje bez Select ---
+        # --- Mouse ---
+        act = QAction(_icon(self._icon_dir / "mouse.png"), "Mouse", self)
+        act.setCheckable(True)
+        act.setToolTip("Mouse (M)")
+        act.triggered.connect(lambda checked: self._tm.set_tool(None))
+        group.addAction(act)
+        tb.addAction(act)
+        self._tool_actions["MOUSE"] = act
+
+        # --- Select — hneď za Mouse, pravý klik = menu režimov ---
+        self._select_btn = QToolButton()
+        self._select_btn.setIcon(_icon(self._icon_dir / "lasso.png"))
+        self._select_btn.setToolTip("Výber (S)\nPravý klik — zmena režimu")
+        self._select_btn.setIconSize(QSize(42, 42))
+        self._select_btn.setFixedSize(QSize(48, 48))
+
+        select_menu = QMenu(self)
+        act_wand = select_menu.addAction(
+            _icon(self._icon_dir / "wand.png"), "Magic Wand"
+        )
+        act_lasso = select_menu.addAction(
+            _icon(self._icon_dir / "lasso.png"), "Laso (voľný ťah)"
+        )
+        act_poly = select_menu.addAction(
+            _icon(self._icon_dir / "polylasso.png"), "Polygonálne laso"
+        )
+        act_rect = select_menu.addAction(
+            _icon(self._icon_dir / "select.png"), "Obdĺžnik"
+        )
+        act_lasso.setCheckable(True)
+        act_poly.setCheckable(True)
+        act_rect.setCheckable(True)
+        act_lasso.setChecked(True)
+        act_wand.setCheckable(True)
+        _mode_icons = {
+            SelectMode.MAGIC_WAND: "wand.png", 
+            SelectMode.LASSO: "lasso.png",
+            SelectMode.POLYGON: "polylasso.png",
+            SelectMode.RECT: "select.png",
+
+        }
+        def _set_mode(mode: SelectMode, act_checked):
+            self._tm.set_tool("SELECT")
+            self._tm.current_tool_obj.set_mode(mode)
+            for a in (act_lasso, act_poly, act_rect, act_wand):  # ← pridaj act_wand
+                a.setChecked(a == act_checked)
+            self._select_btn.setIcon(_icon(self._icon_dir / _mode_icons[mode]))
+
+        act_lasso.triggered.connect(lambda: _set_mode(SelectMode.LASSO, act_lasso))
+        act_poly.triggered.connect(lambda: _set_mode(SelectMode.POLYGON, act_poly))
+        act_rect.triggered.connect(lambda: _set_mode(SelectMode.RECT, act_rect))
+        act_wand.triggered.connect(lambda: _set_mode(SelectMode.MAGIC_WAND, act_wand))  # ← pridaj
+
+        def _set_mode(mode: SelectMode, act_checked):
+            self._tm.set_tool("SELECT")
+            self._tm.current_tool_obj.set_mode(mode)
+            for a in (act_lasso, act_poly, act_rect):
+                a.setChecked(a == act_checked)
+            self._select_btn.setIcon(_icon(self._icon_dir / _mode_icons[mode]))
+
+        act_lasso.triggered.connect(lambda: _set_mode(SelectMode.LASSO,   act_lasso))
+        act_poly.triggered.connect( lambda: _set_mode(SelectMode.POLYGON, act_poly))
+        act_rect.triggered.connect( lambda: _set_mode(SelectMode.RECT,    act_rect))
+
+        self._select_btn.clicked.connect(lambda: self._tm.set_tool("SELECT"))
+        self._select_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._select_btn.customContextMenuRequested.connect(
+            lambda pos: select_menu.exec(self._select_btn.mapToGlobal(pos))
+        )
+        tb.addWidget(self._select_btn)
+
+        # --- Zvyšné nástroje ---
         tools = [
-            ("mouse.png",       "Mouse",           None),
             ("pencil.png",      "Pencil",          "PENCIL"),
             ("line.png",        "Line",            "LINE"),
             ("polyline.png",    "Polyline",        "POLYLINE"),
@@ -157,47 +227,7 @@ class MainWindow(QMainWindow):
             act.triggered.connect(lambda checked, tn=tool_name: self._tm.set_tool(tn))
             group.addAction(act)
             tb.addAction(act)
-            self._tool_actions[tool_name or "MOUSE"] = act
-
-        # --- Select — QToolButton s rozbaľovacím menu ---
-        self._select_btn = QToolButton()
-        self._select_btn.setIcon(_icon(self._icon_dir / "select.png"))
-        self._select_btn.setToolTip("Výber (S)")
-        self._select_btn.setCheckable(False)
-        self._select_btn.setIconSize(QSize(42, 42))
-        self._select_btn.setPopupMode(
-            QToolButton.ToolButtonPopupMode.InstantPopup
-        )
-
-        select_menu = QMenu(self)
-        act_lasso = select_menu.addAction(
-            _icon(self._icon_dir / "lasso.png"), "Laso (voľný ťah)"
-        )
-        act_poly = select_menu.addAction(
-            _icon(self._icon_dir / "polylasso.png"), "Polygonálne laso"
-        )
-        act_rect = select_menu.addAction(
-            _icon(self._icon_dir / "select.png"), "Obdĺžnik"
-        )
-
-        def _set_select_mode(mode: SelectMode, icon_name: str):
-            self._tm.set_tool("SELECT")
-            self._tm.current_tool_obj.set_mode(mode)
-            self._select_btn.setIcon(_icon(self._icon_dir / icon_name))
-            self._select_btn.setChecked(True)
-
-        act_lasso.triggered.connect(
-            lambda: _set_select_mode(SelectMode.LASSO, "lasso.png")
-        )
-        act_poly.triggered.connect(
-            lambda: _set_select_mode(SelectMode.POLYGON, "polylasso.png")
-        )
-        act_rect.triggered.connect(
-            lambda: _set_select_mode(SelectMode.RECT, "select.png")
-        )
-        self._select_btn.clicked.connect(lambda: self._tm.set_tool("SELECT"))
-        self._select_btn.setMenu(select_menu)
-        tb.addWidget(self._select_btn)
+            self._tool_actions[tool_name] = act
 
         tb.addSeparator()
 

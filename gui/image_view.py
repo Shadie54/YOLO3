@@ -1,5 +1,5 @@
 from PyQt6.QtWidgets import QGraphicsView, QGraphicsScene
-from PyQt6.QtGui import QPainter, QImage
+from PyQt6.QtGui import QPainter, QImage, QBrush, QColor
 from PyQt6.QtCore import Qt, QRectF
 
 
@@ -46,6 +46,8 @@ class ImageView(QGraphicsView):
     def set_image(self, cv_img):
         from utils.image_utils import cv2_to_qpixmap
         self.scene.clear()
+        # Tmavé pozadie — hranica obrázka je hneď viditeľná
+        self.scene.setBackgroundBrush(QBrush(QColor(60, 60, 60)))
         pixmap = cv2_to_qpixmap(cv_img)
         self.pixmap_item = self.scene.addPixmap(pixmap)
         self.pixmap_item.setZValue(-1)       # vždy na pozadí

@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import (
     QWidget, QHBoxLayout, QFontComboBox, QSpinBox,
-    QPushButton, QColorDialog
+    QPushButton, QColorDialog, QLabel
 )
 from PyQt6.QtGui import QFont, QColor
 from PyQt6.QtCore import Qt
@@ -35,10 +35,11 @@ class TextPanel(QWidget):
         layout.addWidget(self.font_box)
 
         # Veľkosť
+        layout.addWidget(QLabel("Veľkosť:"))
         self.size_box = QSpinBox()
         self.size_box.setRange(6, 300)
         self.size_box.setValue(25)
-        self.size_box.setMaximumWidth(60)
+        self.size_box.setMaximumWidth(100)
         layout.addWidget(self.size_box)
 
         # Tučné

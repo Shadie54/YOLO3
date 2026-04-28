@@ -123,4 +123,6 @@ class PolylineTool(BaseTool):
         tm.preview_lines.clear()
 
     def _make_item(self, tm: "ToolManager", path: QPainterPath) -> AAPathItem:
-        return AAPathItem(path, pen=self.build_pen(tm), use_aa=tm.antialiasing)
+        item = AAPathItem(path, pen=self.build_pen(tm), use_aa=tm.antialiasing)
+        item.setZValue(1)
+        return item

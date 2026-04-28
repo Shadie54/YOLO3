@@ -24,6 +24,7 @@ class SelectMode(Enum):
     RECT     = auto()   # obdĺžnikový výber
     LASSO    = auto()   # klasické laso — voľný ťah
     POLYGON  = auto()   # polygonálne laso — klikanie bodov
+    MAGIC_WAND = auto() # magic wand - výber rovnakých pixelov
 
 
 # =====================
@@ -107,7 +108,9 @@ class SelectTool(BaseTool):
     POLYGON: Klikanie bodov — Enter/dvojklik uzavrie, pravý klik = zmaž posledný bod
     """
 
-    _PEN   = QPen(QColor(0, 120, 215), 1.5, Qt.PenStyle.DashLine)
+    _PEN = QPen(QColor(0, 120, 215), 0.5, Qt.PenStyle.CustomDashLine)
+    _PEN.setDashPattern([3, 3])  # 3px čiarka, 3px medzera
+    _PEN.setCosmetic(True)  # hrúbka nezávisí od zoomu
     _BRUSH = QBrush(QColor(0, 120, 215, 30))
 
     def __init__(self, tm: "ToolManager"):
@@ -145,19 +148,26 @@ class SelectTool(BaseTool):
         if event.button() != Qt.MouseButton.LeftButton:
             return
 
+        # Ak klikáme na SelectionItem — nechaj ho spracovať
         pos = tm.view.mapToScene(event.position().toPoint())
+        for item in tm.view.scene.items(pos):
+            if isinstance(item, SelectionItem):
+                return
+
         {
-            SelectMode.RECT:    self._rect_press,
-            SelectMode.LASSO:   self._lasso_press,
+            SelectMode.RECT: self._rect_press,
+            SelectMode.LASSO: self._lasso_press,
             SelectMode.POLYGON: self._poly_press,
+            SelectMode.MAGIC_WAND: self._wand_press,  # ← pridaj
         }[self.mode](tm, pos)
 
     def mouseMove(self, tm: "ToolManager", event):
         pos = tm.view.mapToScene(event.position().toPoint())
         {
-            SelectMode.RECT:    self._rect_move,
-            SelectMode.LASSO:   self._lasso_move,
+            SelectMode.RECT: self._rect_move,
+            SelectMode.LASSO: self._lasso_move,
             SelectMode.POLYGON: self._poly_move,
+            SelectMode.MAGIC_WAND: lambda tm, pos: None,  # ← nič nerobí
         }[self.mode](tm, pos)
 
     def mouseRelease(self, tm: "ToolManager", event):
@@ -166,6 +176,8 @@ class SelectTool(BaseTool):
             self._rect_release(tm, pos)
         elif self.mode == SelectMode.LASSO:
             self._lasso_release(tm)
+        # MAGIC_WAND a POLYGON — nič
+
 
     def mouseDoubleClick(self, tm: "ToolManager", event):
         if self.mode == SelectMode.POLYGON and len(self._poly_points) >= 3:
@@ -254,6 +266,74 @@ class SelectTool(BaseTool):
         if self._poly_points:
             self._poly_points.pop()
         self._update_overlay(tm, self._poly_points, "_poly_item")
+
+    # =====================
+    # MAGIC WAND
+    # =====================
+
+    def _wand_press(self, tm: "ToolManager", pos: QPointF):
+        """Flood fill od kliknutého pixelu — vystrihne súvislú oblasť."""
+        import cv2
+        import numpy as np
+        from utils.image_utils import cv2_to_qpixmap
+
+        pixmap = tm.view.pixmap_item.pixmap()
+        # Konvertuj pixmap na cv2 obraz
+        img = pixmap.toImage()
+        w, h = img.width(), img.height()
+        ptr = img.bits()
+        ptr.setsize(h * w * 4)
+        arr = np.frombuffer(ptr, dtype=np.uint8).reshape((h, w, 4)).copy()
+        bgr = cv2.cvtColor(arr, cv2.COLOR_BGRA2BGR)
+
+        # Súradnice kliku
+        x, y = int(pos.x()), int(pos.y())
+        if not (0 <= x < w and 0 <= y < h):
+            return
+
+        # Flood fill maska — o 2px väčšia ako obraz (požiadavka cv2)
+        mask = np.zeros((h + 2, w + 2), dtype=np.uint8)
+        tolerance = 10  # fixná tolerancia
+        flags = (
+                cv2.FLOODFILL_MASK_ONLY |
+                cv2.FLOODFILL_FIXED_RANGE |
+                (255 << 8)  # fill value v maske = 255
+        )
+        cv2.floodFill(bgr, mask, (x, y), 0,
+                      loDiff=(tolerance,) * 3,
+                      upDiff=(tolerance,) * 3,
+                      flags=flags)
+
+        # Orez masky späť na veľkosť obrázka
+        mask = mask[1:-1, 1:-1]
+
+        # Nájdi bounding box vyplnenej oblasti
+        coords = cv2.findNonZero(mask)
+        if coords is None:
+            return
+        bx, by, bw, bh = cv2.boundingRect(coords)
+        if bw < 2 or bh < 2:
+            return
+
+        # Vystrihni oblasť s maskou
+        roi_mask = mask[by:by + bh, bx:bx + bw]
+        roi_bgr = bgr[by:by + bh, bx:bx + bw]
+
+        # Aplikuj masku — mimo oblasti = transparentné
+        rgba = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2BGRA)
+        rgba[:, :, 3] = roi_mask  # alpha = maska
+
+        # Konvertuj na QPixmap
+        roi_h, roi_w = rgba.shape[:2]
+        q_img = QImage(bytes(rgba.data), roi_w, roi_h, roi_w * 4,
+                       QImage.Format.Format_ARGB32).copy()
+        result_pixmap = QPixmap.fromImage(q_img)
+
+        item = SelectionItem(result_pixmap)
+        item.setPos(QPointF(bx, by))
+        tm.view.scene.addItem(item)
+        tm.add_to_undo(item)
+        tm.log(f"[MagicWand] oblasť {bw}x{bh}px")
 
     # =====================
     # OVERLAY HELPER

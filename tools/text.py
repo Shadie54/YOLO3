@@ -97,6 +97,15 @@ class TextItem(QGraphicsTextItem):
             self.setCursor(self._rotate_cursor)
             event.accept()
             return
+
+        if self._is_near_edge(event.pos()):
+            self.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
+            self.setSelected(True)
+            super().mousePressEvent(event)  # ← zavolaj super pre presúvanie
+            return
+
+        # Klik dovnútra = aktivuj písanie
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
@@ -164,32 +173,48 @@ class TextTool(BaseTool):
         self._tm = tm
         self.active_item: TextItem | None = None
 
-    def mousePress(self, tm: "ToolManager", event):
+    def mousePress(self, tm, event):
         scene = tm.view.scene
         scene_pos = tm.view.mapToScene(event.position().toPoint())
-
-        # Deselektuj všetko
-        for item in scene.selectedItems():
-            item.setSelected(False)
 
         # Klik na existujúci TextItem
         for item in scene.items(scene_pos):
             if isinstance(item, TextItem):
                 self.active_item = item
                 item.setSelected(True)
-                item.setFocus(Qt.FocusReason.MouseFocusReason)
-                self._sync_panel(tm)
+                if item._is_near_edge(item.mapFromScene(scene_pos)):
+                    item.setTextInteractionFlags(
+                        Qt.TextInteractionFlag.NoTextInteraction
+                    )
+                else:
+                    item.setTextInteractionFlags(
+                        Qt.TextInteractionFlag.TextEditorInteraction
+                    )
+                    item.setFocus(Qt.FocusReason.MouseFocusReason)
                 return
 
-        # Nový textový blok
+        # Uzavri aktívny textbox ak existuje
+        if self.active_item and self.active_item.scene():
+            self.active_item.clearFocus()
+            self.active_item.setTextInteractionFlags(
+                Qt.TextInteractionFlag.NoTextInteraction
+            )
+            self.active_item.setSelected(False)
+            self.active_item = None
+            return  # ← prvý klik mimo len uzavrie, NEtvori nový
+
+        # Druhý klik na prázdne miesto = nový textbox, len ľavé tlačidlo
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+
         item = TextItem()
         item.setPos(scene_pos)
         scene.addItem(item)
+        item.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         item.setSelected(True)
         item.setFocus(Qt.FocusReason.MouseFocusReason)
         tm.add_to_undo(item)
         self.active_item = item
-        self._sync_panel(tm)
 
     def mouseMove(self, tm: "ToolManager", event):
         pass

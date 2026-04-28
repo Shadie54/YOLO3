@@ -16,7 +16,6 @@ class PencilTool(BaseTool):
 
     def mousePress(self, tm, event):
         scene_pos = tm.view.mapToScene(event.position().toPoint())
-        print(f"[pencil] press at {scene_pos}")
         if event.button() != Qt.MouseButton.LeftButton:
             return
         if not tm.view.pixmap_item:
@@ -36,24 +35,30 @@ class PencilTool(BaseTool):
 
         if tm.current_path_item is None:
             path = QPainterPath()
-            path.moveTo(tm.last_pos)  # ← explicitný moveTo na správnu pozíciu
+            path.moveTo(tm.last_pos)
             tm.current_path_item = AAPathItem(use_aa=tm.antialiasing)
+            tm.current_path_item.setZValue(1)
             tm.current_path_item.setPen(self.build_pen(tm))
             tm.current_path_item.setPath(path)
             tm.view.scene.addItem(tm.current_path_item)
 
         path = tm.current_path_item.path()
+        path.moveTo(tm.last_pos)
         path.lineTo(scene_pos)
         tm.current_path_item.setPath(path)
         tm.last_pos = scene_pos
         self._update_cursor_circle(tm)
 
-    def mouseRelease(self, tm: "ToolManager", event):
+    def mouseRelease(self, tm, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        if not getattr(tm.view, "drawing", False):
+            return
         if tm.current_path_item:
             tm.add_to_undo(tm.current_path_item)
             tm.current_path_item = None
         tm.view.drawing = False
         self._hide_cursor_circle(tm)
 
-    def on_deactivate(self, tm: "ToolManager"):
+    def on_deactivate(self, tm):
         self._hide_cursor_circle(tm)

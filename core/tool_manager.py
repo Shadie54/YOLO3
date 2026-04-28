@@ -97,11 +97,6 @@ class ToolManager(QObject):
         return self._current_tool_obj
 
     def set_tool(self, tool_name: Optional[str]):
-        """
-        Prepne aktívny nástroj.
-        tool_name=None znamená MOUSE mód (scroll/pan).
-        """
-        # Uprac po predchádzajúcom nástroji — PRIDAJ TOTO
         if self._current_tool_obj and hasattr(self._current_tool_obj, "on_deactivate"):
             self._current_tool_obj.on_deactivate(self)
         self._clear_preview()
@@ -115,6 +110,10 @@ class ToolManager(QObject):
         else:
             self.view.setDragMode(self.view.DragMode.NoDrag)
             self.view.viewport().setCursor(Qt.CursorShape.CrossCursor)
+
+        # Aktivuj nový nástroj
+        if self._current_tool_obj and hasattr(self._current_tool_obj, "on_activate"):
+            self._current_tool_obj.on_activate(self)
 
         self.tool_changed.emit(tool_name or "")
         self.log(f"[Tool] {tool_name or 'MOUSE'}")

@@ -152,6 +152,7 @@ class PolylineDashedTool(BaseTool):
 
         item = QGraphicsPathItem()
         pen = self.build_pen(tm)
+        item.setZValue(1)
         item.setPen(pen)
         item.setPath(dashed_path)
         return item

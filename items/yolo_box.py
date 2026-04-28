@@ -69,21 +69,21 @@ class YoloBox(QGraphicsRectItem):
 
         rect = self.rect()
 
-        # Zmaž všetky kresliace objekty v oblasti boxu
+        # Zmaž nakreslené objekty v oblasti boxu
         from items.aa_path_item import AAPathItem
         from tools.text import TextItem
         for item in scene.items(rect):
             if isinstance(item, (AAPathItem, TextItem)):
                 scene.removeItem(item)
 
-        # Prekreslenie pozadia nabielo (funguje pre čiernobiele miestopisy)
+        # Biely patch — zValue -1 (pod pixmap_item je -1, patch musí byť nad ním)
         from PyQt6.QtWidgets import QGraphicsRectItem
         from PyQt6.QtGui import QBrush, QColor, QPen
         from PyQt6.QtCore import Qt
         white = QGraphicsRectItem(rect)
         white.setPen(QPen(Qt.PenStyle.NoPen))
         white.setBrush(QBrush(QColor(255, 255, 255)))
-        white.setZValue(self.zValue() - 1)
+        white.setZValue(0)  # ← nad pixmap (-1) ale pod novými kreslenými objektmi
         scene.addItem(white)
 
         scene.removeItem(self)
