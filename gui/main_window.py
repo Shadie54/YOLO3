@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
     QPlainTextEdit, QLabel, QSlider, QWidget,
     QBoxLayout, QHBoxLayout, QApplication
 )
-from PyQt6.QtGui import QIcon, QAction, QActionGroup, QKeySequence
+from PyQt6.QtGui import QIcon, QAction, QActionGroup, QKeySequence, QBrush, QPen, QColor
 from PyQt6.QtCore import Qt, QSize, QSettings, QRectF
 
 from gui.image_view import ImageView
@@ -31,7 +31,13 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("YOLO3")
 
         # ---- Cesty ----
-        self._base = Path(__file__).resolve().parent.parent
+        if getattr(sys, 'frozen', False):
+            # Bežíme ako PyInstaller EXE
+            self._base = Path(sys._MEIPASS)
+        else:
+            # Bežíme ako skript
+            self._base = Path(__file__).resolve().parent.parent
+
         self._icon_dir = self._base / "assets" / "icons"
         self._model_path = self._base / "models" / "best.pt"
 
@@ -178,17 +184,6 @@ class MainWindow(QMainWindow):
             SelectMode.RECT: "select.png",
 
         }
-        def _set_mode(mode: SelectMode, act_checked):
-            self._tm.set_tool("SELECT")
-            self._tm.current_tool_obj.set_mode(mode)
-            for a in (act_lasso, act_poly, act_rect, act_wand):  # ← pridaj act_wand
-                a.setChecked(a == act_checked)
-            self._select_btn.setIcon(_icon(self._icon_dir / _mode_icons[mode]))
-
-        act_lasso.triggered.connect(lambda: _set_mode(SelectMode.LASSO, act_lasso))
-        act_poly.triggered.connect(lambda: _set_mode(SelectMode.POLYGON, act_poly))
-        act_rect.triggered.connect(lambda: _set_mode(SelectMode.RECT, act_rect))
-        act_wand.triggered.connect(lambda: _set_mode(SelectMode.MAGIC_WAND, act_wand))  # ← pridaj
 
         def _set_mode(mode: SelectMode, act_checked):
             self._tm.set_tool("SELECT")
@@ -200,6 +195,7 @@ class MainWindow(QMainWindow):
         act_lasso.triggered.connect(lambda: _set_mode(SelectMode.LASSO,   act_lasso))
         act_poly.triggered.connect( lambda: _set_mode(SelectMode.POLYGON, act_poly))
         act_rect.triggered.connect( lambda: _set_mode(SelectMode.RECT,    act_rect))
+        act_wand.triggered.connect(lambda: _set_mode(SelectMode.MAGIC_WAND, act_wand))
 
         self._select_btn.clicked.connect(lambda: self._tm.set_tool("SELECT"))
         self._select_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -228,6 +224,18 @@ class MainWindow(QMainWindow):
             group.addAction(act)
             tb.addAction(act)
             self._tool_actions[tool_name] = act
+
+        tb.addSeparator()
+
+        fwd_act = QAction(_icon(self._icon_dir / "bring_forward.png"), "Preniesť dopredu", self)
+        fwd_act.setToolTip("Preniesť vybraný objekt dopredu")
+        fwd_act.triggered.connect(self._bring_forward)
+        tb.addAction(fwd_act)
+
+        bwd_act = QAction(_icon(self._icon_dir / "send_backward.png"), "Poslať dozadu", self)
+        bwd_act.setToolTip("Poslať vybraný objekt dozadu")
+        bwd_act.triggered.connect(self._send_backward)
+        tb.addAction(bwd_act)
 
         tb.addSeparator()
 
@@ -362,13 +370,71 @@ class MainWindow(QMainWindow):
             self._run_yolo()
 
     # =========================================================
+    # VRSTVY
+    # =========================================================
+    def _show_layer_feedback(self, item):
+        from PyQt6.QtWidgets import QGraphicsSimpleTextItem
+        from PyQt6.QtGui import QFont
+
+        # Zmaž starý feedback ak existuje
+        if hasattr(self, "_layer_label") and self._layer_label and self._layer_label.scene():
+            self.view.scene.removeItem(self._layer_label)
+
+        label = QGraphicsSimpleTextItem(f"  vrstva {int(item.zValue())}  ")
+        label.setFont(QFont("Arial", 9))
+        label.setBrush(QColor(255, 255, 255))
+
+        # Čierny podklad
+        from PyQt6.QtWidgets import QGraphicsRectItem
+        bg = QGraphicsRectItem(label.boundingRect())
+        bg.setBrush(QBrush(QColor(0, 0, 0, 180)))
+        bg.setPen(QPen(Qt.PenStyle.NoPen))
+
+        # Umiestni nad objekt
+        pos = item.sceneBoundingRect().topLeft()
+        label.setPos(pos.x(), pos.y() - 20)
+        bg.setPos(pos.x(), pos.y() - 20)
+        bg.setZValue(9998)
+        label.setZValue(9999)
+
+        self.view.scene.addItem(bg)
+        self.view.scene.addItem(label)
+        self._layer_label = label
+        self._layer_bg = bg
+
+        # Automaticky zmizne po 1.5 sekundy
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(1500, self._hide_layer_feedback)
+
+    def _hide_layer_feedback(self):
+        for attr in ("_layer_label", "_layer_bg"):
+            item = getattr(self, attr, None)
+            if item and item.scene():
+                self.view.scene.removeItem(item)
+            setattr(self, attr, None)
+
+    def _bring_forward(self):
+        print(f"[layer] selected: {self.view.scene.selectedItems()}")
+        for item in self.view.scene.selectedItems():
+            item.setZValue(item.zValue() + 1)
+            self._show_layer_feedback(item)
+
+    def _send_backward(self):
+        for item in self.view.scene.selectedItems():
+            item.setZValue(item.zValue() - 1)
+            self._show_layer_feedback(item)
+
+    # =========================================================
     # NAVIGÁCIA
     # =========================================================
 
     def open_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Otvoriť priečinok", "")
+        # Načítaj poslednú zložku ako štartovací bod
+        last = QSettings().value("last_folder", "")
+        folder = QFileDialog.getExistingDirectory(self, "Otvoriť priečinok", last)
         if not folder:
             return
+        QSettings().setValue("last_folder", folder)  #  uloženie posledného priečinka
         self._image_list = collect_images(folder)
         if not self._image_list:
             self._log("Žiadne obrázky nenájdené")
@@ -390,7 +456,7 @@ class MainWindow(QMainWindow):
         self.view.set_image(img)
 
         # Aktualizuj titulok okna — feedback od kolegov
-        self.setWindowTitle(f"YOLO3 — {path.name}")
+        self.setWindowTitle(f"YOLO3 — {path}")
 
         # Aktualizuj navigačný label
         self._nav_label.setText(f"{self._current_idx + 1} / {len(self._image_list)}")
@@ -429,7 +495,7 @@ class MainWindow(QMainWindow):
 
         ext = save_path.suffix.lower()
         if ext in (".jpg", ".jpeg"):
-            ok = img.save(str(save_path), "JPEG", 95)
+            ok = img.save(str(save_path), "JPEG", 100)
         else:
             ok = img.save(str(save_path))
 
@@ -465,18 +531,22 @@ class MainWindow(QMainWindow):
         return self._detector
 
     def _run_yolo(self):
-        # Zmaž existujúce boxy pred novou detekciou
-        from items.yolo_box import YoloBox
-        for item in self.view.scene.items():
-            if isinstance(item, YoloBox):
-                self.view.scene.removeItem(item)
-
         if not self._image_list:
             return
+
+        from PyQt6.QtWidgets import QApplication
+
+        # Feedback — načítavanie modelu (len pri prvom volaní)
+        if self._detector is None:
+            self._log("YOLO: načítavam model...")
+            self.setWindowTitle(f"{self.windowTitle()} — načítavam model...")
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            QApplication.processEvents()  # ← prekreslí UI pred blokujúcim načítaním
 
         path = self._image_list[self._current_idx]
         img = load_image(path)
         if img is None:
+            QApplication.restoreOverrideCursor()
             return
 
         try:
@@ -484,20 +554,30 @@ class MainWindow(QMainWindow):
             detections = detector.detect(img)
         except Exception as e:
             self._log(f"YOLO chyba: {e}")
+            QApplication.restoreOverrideCursor()
+            # Obnov titulok
+            self.setWindowTitle(f"YOLO3 — {path}")
             return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        # Obnov titulok
+        self.setWindowTitle(f"YOLO3 — {path}")
 
         from items.yolo_box import YoloBox
+        # Zmaž staré boxy
+        for item in self.view.scene.items():
+            if isinstance(item, YoloBox):
+                self.view.scene.removeItem(item)
+
         foto_scale = self._settings.get("yolo_foto_scale", 2.4)
         count = 0
-
+        from PyQt6.QtCore import QRectF
         for det in detections:
             x1, y1, x2, y2 = det["bbox"]
             label = det["label"]
-
-            # Rozšírenie boxu pre "foto" — teraz konfigurovateľné
             if label.lower() == "foto":
                 x2 = x1 + (x2 - x1) * foto_scale
-
             box = YoloBox(
                 QRectF(x1, y1, x2 - x1, y2 - y1),
                 label=label,

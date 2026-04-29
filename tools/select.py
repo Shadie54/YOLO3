@@ -129,6 +129,10 @@ class SelectTool(BaseTool):
         self._poly_points: list[QPointF] = []
         self._poly_item: QGraphicsPolygonItem | None = None
 
+        # Multiselect stav pre magic wand
+        self._wand_mask = None  # akumulovaná maska (numpy array)
+        self._wand_bounds = None  # bounding box akumulovanej oblasti
+
     def set_mode(self, mode: SelectMode):
         self.mode = mode
 
@@ -184,11 +188,23 @@ class SelectTool(BaseTool):
             self._finalize(tm, self._poly_points)
             self._poly_points = []
 
-    def keyPress(self, tm: "ToolManager", event):
+    def keyPress(self, tm, event):
         if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             if self.mode == SelectMode.POLYGON and len(self._poly_points) >= 3:
                 self._finalize(tm, self._poly_points)
                 self._poly_points = []
+            elif self.mode == SelectMode.MAGIC_WAND and self._wand_mask is not None:
+                # Potrebujeme bgr — načítame znova
+                import cv2, numpy as np
+                pixmap = tm.view.pixmap_item.pixmap()
+                img = pixmap.toImage()
+                w, h = img.width(), img.height()
+                ptr = img.bits()
+                ptr.setsize(h * w * 4)
+                arr = np.frombuffer(ptr, dtype=np.uint8).reshape((h, w, 4)).copy()
+                bgr = cv2.cvtColor(arr, cv2.COLOR_BGRA2BGR)
+                self._finalize_wand(tm, bgr, self._wand_mask, w, h)
+                self._wand_mask = None
         elif event.key() == Qt.Key.Key_Escape:
             self._cancel_all(tm)
 
@@ -272,13 +288,10 @@ class SelectTool(BaseTool):
     # =====================
 
     def _wand_press(self, tm: "ToolManager", pos: QPointF):
-        """Flood fill od kliknutého pixelu — vystrihne súvislú oblasť."""
         import cv2
         import numpy as np
-        from utils.image_utils import cv2_to_qpixmap
 
         pixmap = tm.view.pixmap_item.pixmap()
-        # Konvertuj pixmap na cv2 obraz
         img = pixmap.toImage()
         w, h = img.width(), img.height()
         ptr = img.bits()
@@ -286,28 +299,45 @@ class SelectTool(BaseTool):
         arr = np.frombuffer(ptr, dtype=np.uint8).reshape((h, w, 4)).copy()
         bgr = cv2.cvtColor(arr, cv2.COLOR_BGRA2BGR)
 
-        # Súradnice kliku
         x, y = int(pos.x()), int(pos.y())
         if not (0 <= x < w and 0 <= y < h):
             return
 
-        # Flood fill maska — o 2px väčšia ako obraz (požiadavka cv2)
+        # Flood fill novej oblasti
         mask = np.zeros((h + 2, w + 2), dtype=np.uint8)
-        tolerance = 10  # fixná tolerancia
+        tolerance = tm.wand_tolerance if hasattr(tm, "wand_tolerance") else 10
         flags = (
                 cv2.FLOODFILL_MASK_ONLY |
                 cv2.FLOODFILL_FIXED_RANGE |
-                (255 << 8)  # fill value v maske = 255
+                (255 << 8)
         )
         cv2.floodFill(bgr, mask, (x, y), 0,
                       loDiff=(tolerance,) * 3,
                       upDiff=(tolerance,) * 3,
                       flags=flags)
-
-        # Orez masky späť na veľkosť obrázka
         mask = mask[1:-1, 1:-1]
 
-        # Nájdi bounding box vyplnenej oblasti
+        # Shift = pridaj do existujúcej masky, inak začni novú
+        from PyQt6.QtWidgets import QApplication
+        shift_held = QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
+
+        if shift_held and self._wand_mask is not None:
+            self._wand_mask = cv2.bitwise_or(self._wand_mask, mask)
+        else:
+            self._wand_mask = mask
+
+        # Zobraz preview overlay akumulovanej oblasti
+        self._show_wand_overlay(tm, self._wand_mask, w, h)
+
+        # Shift+klik len pridáva — finalizuj až bez Shiftu alebo Enterom
+        if not shift_held:
+            self._finalize_wand(tm, bgr, self._wand_mask, w, h)
+            self._wand_mask = None
+
+    def _finalize_wand(self, tm, bgr, mask, w, h):
+        import cv2
+        import numpy as np
+
         coords = cv2.findNonZero(mask)
         if coords is None:
             return
@@ -315,25 +345,23 @@ class SelectTool(BaseTool):
         if bw < 2 or bh < 2:
             return
 
-        # Vystrihni oblasť s maskou
         roi_mask = mask[by:by + bh, bx:bx + bw]
         roi_bgr = bgr[by:by + bh, bx:bx + bw]
-
-        # Aplikuj masku — mimo oblasti = transparentné
         rgba = cv2.cvtColor(roi_bgr, cv2.COLOR_BGR2BGRA)
-        rgba[:, :, 3] = roi_mask  # alpha = maska
+        rgba[:, :, 3] = roi_mask
 
-        # Konvertuj na QPixmap
+        from PyQt6.QtGui import QImage, QPixmap
+        from PyQt6.QtCore import QPointF
         roi_h, roi_w = rgba.shape[:2]
         q_img = QImage(bytes(rgba.data), roi_w, roi_h, roi_w * 4,
                        QImage.Format.Format_ARGB32).copy()
-        result_pixmap = QPixmap.fromImage(q_img)
 
-        item = SelectionItem(result_pixmap)
+        item = SelectionItem(QPixmap.fromImage(q_img))
         item.setPos(QPointF(bx, by))
         tm.view.scene.addItem(item)
         tm.add_to_undo(item)
-        tm.log(f"[MagicWand] oblasť {bw}x{bh}px")
+        self._cleanup_overlays(tm)
+        tm.log(f"[MagicWand] multiselect {roi_w}x{roi_h}px")
 
     # =====================
     # OVERLAY HELPER
@@ -352,6 +380,26 @@ class SelectTool(BaseTool):
         item.setZValue(2000)
         tm.view.scene.addItem(item)
         setattr(self, attr, item)
+
+    def _show_wand_overlay(self, tm, mask, w, h):
+        import numpy as np
+        from PyQt6.QtGui import QImage, QPixmap
+        from PyQt6.QtWidgets import QGraphicsPixmapItem
+
+        # Vytvor RGBA obrázok — modrá s alpha 80 kde je maska
+        overlay = np.zeros((h, w, 4), dtype=np.uint8)
+        overlay[mask > 0] = [0, 120, 215, 80]  # RGBA — modrá polopriesvitná
+
+        q_img = QImage(bytes(overlay.data), w, h, w * 4,
+                       QImage.Format.Format_ARGB32).copy()
+
+        # Zmaž starý overlay ak existuje
+        if hasattr(self, "_wand_overlay") and self._wand_overlay and self._wand_overlay.scene():
+            tm.view.scene.removeItem(self._wand_overlay)
+
+        self._wand_overlay = QGraphicsPixmapItem(QPixmap.fromImage(q_img))
+        self._wand_overlay.setZValue(2000)
+        tm.view.scene.addItem(self._wand_overlay)
 
     # =====================
     # FINALIZÁCIA
@@ -405,8 +453,13 @@ class SelectTool(BaseTool):
             setattr(self, attr, None)
         self._rect_origin = None
 
-    def _cancel_all(self, tm: "ToolManager"):
+    def _cancel_all(self, tm):
         self._cleanup_overlays(tm)
+        # Zmaž wand overlay
+        if hasattr(self, "_wand_overlay") and self._wand_overlay and self._wand_overlay.scene():
+            tm.view.scene.removeItem(self._wand_overlay)
+            self._wand_overlay = None
+        self._wand_mask = None
         self._lasso_points = []
         self._lasso_drawing = False
         self._poly_points = []

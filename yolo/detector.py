@@ -16,14 +16,40 @@ class YoloDetector:
         self._names: dict = {}
 
     def _load(self):
-        """Načíta model ak ešte nie je načítaný."""
         if self._model is not None:
             return
         if not self._model_path.exists():
-            raise FileNotFoundError(f"YOLO model nenájdený: {self._model_path}")
-        from ultralytics import YOLO
-        self._model = YOLO(str(self._model_path))
+            raise FileNotFoundError(f"Model nenájdený: {self._model_path}")
+        try:
+            from ultralytics import YOLO
+            self._model = YOLO(str(self._model_path))
+        except Exception as e:
+            raise RuntimeError(f"Chyba načítania YOLO modelu: {e}\nCesta: {self._model_path}")
         self._names = self._model.names
+
+    def _check_dependencies():
+        import importlib.metadata as meta
+        required = {
+            "numpy": "2.1.0",
+            "opencv-python-headless": "4.8.0",
+            "PyQt6": "6.7.0",
+            "ultralytics": "8.0.0",
+        }
+        warnings = []
+        for pkg, min_ver in required.items():
+            try:
+                ver = meta.version(pkg)
+                from packaging.version import Version
+                if Version(ver) < Version(min_ver):
+                    warnings.append(f"  {pkg}: nainštalovaná {ver}, minimum {min_ver}")
+            except meta.PackageNotFoundError:
+                warnings.append(f"  {pkg}: NENÁJDENÁ")
+        if warnings:
+            print("⚠️  Upozornenie — zastaralé alebo chýbajúce knižnice:")
+            for w in warnings:
+                print(w)
+
+    _check_dependencies()
 
     def detect(self, image: np.ndarray, conf_threshold: float = 0.25) -> list[dict]:
         """
