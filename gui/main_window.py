@@ -6,10 +6,10 @@ from pathlib import Path
 from PyQt6.QtWidgets import (
     QMainWindow, QToolBar, QFileDialog, QDockWidget,
     QPlainTextEdit, QLabel, QSlider, QWidget,
-    QBoxLayout, QHBoxLayout, QApplication
+    QBoxLayout, QHBoxLayout, QApplication, QMessageBox
 )
-from PyQt6.QtGui import QIcon, QAction, QActionGroup, QKeySequence, QBrush, QPen, QColor
-from PyQt6.QtCore import Qt, QSize, QSettings, QRectF
+from PyQt6.QtGui import QIcon, QAction, QActionGroup, QBrush, QColor, QPen, QFont
+from PyQt6.QtCore import Qt, QSize, QSettings, QRectF, QTimer
 
 from gui.image_view import ImageView
 from gui.panels.text_panel import TextPanel
@@ -26,57 +26,87 @@ def _icon(path: Path) -> QIcon:
 
 
 class MainWindow(QMainWindow):
+    """
+    Hlavné okno aplikácie YOLO3.
+
+    Zodpovednosť:
+    - inicializácia UI (toolbary, panely, status bar)
+    - navigácia medzi obrázkami
+    - ukladanie obrázkov
+    - správa nastavení
+    - YOLO detekcia
+    """
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("YOLO3")
 
-        # ---- Cesty ----
-        if getattr(sys, 'frozen', False):
-            # Bežíme ako PyInstaller EXE
-            self._base = Path(sys._MEIPASS)
-        else:
-            # Bežíme ako skript
-            self._base = Path(__file__).resolve().parent.parent
-
+        self._base     = self._resolve_base_path()
         self._icon_dir = self._base / "assets" / "icons"
         self._model_path = self._base / "models" / "best.pt"
-
         self.setWindowIcon(_icon(self._icon_dir / "yolocat.ico"))
 
-        # ---- Stav ----
+        # Stav aplikácie
         self._load_settings()
         self._image_list: list[Path] = []
         self._current_idx: int = 0
         self._yolo_auto: bool = False
-        self._detector = None   # lazy init
+        self._detector = None
+        self._dirty = False
+        self._clean_undo_count = 0
+        self._layer_feedback_items: list = []
+        self._layer_timer: QTimer | None = None
 
-        # ---- Centrálny widget ----
+        # Core
         self.view = ImageView()
         self.setCentralWidget(self.view)
-
-        # ---- Core ----
         self._undo_stack = UndoStack(self.view.scene)
-        self._tm = ToolManager(
-            self.view,
-            self._undo_stack,
-            log_callback=self._log,
-        )
+        self._tm = ToolManager(self.view, self._undo_stack, log_callback=self._log)
         self.view.tool_manager = self._tm
-        self.view.scene.setBackgroundBrush(
-            QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
-        )
 
-        # ---- UI ----
+        # UI inicializácia
         self._init_log_panel()
         self._init_actions_toolbar()
         self._init_draw_toolbar()
         self._init_brush_toolbar()
         self._init_nav_toolbar()
         self._init_panels()
+        self._init_status_bar()
         self._connect_signals()
 
         register_shortcuts(self)
+        self._apply_settings()
+        self._restore_select_mode()
         self._restore_geometry()
+
+    # =========================================================
+    # INICIALIZÁCIA — helpers
+    # =========================================================
+
+    @staticmethod
+    def _resolve_base_path() -> Path:
+        if getattr(sys, "frozen", False):
+            return Path(sys._MEIPASS)
+        return Path(__file__).resolve().parent.parent
+
+    def _apply_settings(self):
+        """Aplikuje všetky nastavenia na UI a core. Volá sa pri štarte aj po zmene."""
+        self._tm.bezier_radius = self._settings.get("bezier_radius", 3)
+        self._tm.set_antialiasing(self._settings.get("antialiasing", True))
+        self.view.scene.setBackgroundBrush(
+            QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
+        )
+
+    def _restore_select_mode(self):
+        """Obnoví posledný použitý režim Select toolu."""
+        from tools.select import SelectMode
+        saved = self._settings.get("select_mode", "LASSO")
+        try:
+            mode = SelectMode[saved]
+            self._tm.tools["SELECT"].set_mode(mode)
+            self._select_btn.setIcon(_icon(self._icon_dir / self._mode_icons[mode]))
+        except KeyError:
+            pass
 
     # =========================================================
     # LOG
@@ -95,7 +125,7 @@ class MainWindow(QMainWindow):
         self._log_edit.appendPlainText(msg)
 
     # =========================================================
-    # TOOLBARS
+    # TOOLBARY
     # =========================================================
 
     def _make_toolbar(self, name: str, obj_name: str) -> QToolBar:
@@ -110,30 +140,23 @@ class MainWindow(QMainWindow):
         tb = self._make_toolbar("Akcie", "tb_actions")
         self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, tb)
 
-        # Otvoriť priečinok
-        act = QAction(_icon(self._icon_dir / "open.png"), "Otvoriť priečinok", self)
-        act.setToolTip("Otvoriť priečinok (Ctrl+O)")
-        act.triggered.connect(self.open_folder)
-        tb.addAction(act)
+        actions = [
+            ("open.png",     "Otvoriť priečinok (Ctrl+O)", self.open_folder),
+            ("settings.png", "Nastavenia",                 self._open_settings),
+            ("save.png",     "Uložiť obrázok (Ctrl+S)",    self.save_image),
+        ]
+        for icon_name, tooltip, slot in actions:
+            act = QAction(_icon(self._icon_dir / icon_name), tooltip, self)
+            act.setToolTip(tooltip)
+            act.triggered.connect(slot)
+            tb.addAction(act)
 
-        # Nastavenia
-        act = QAction(_icon(self._icon_dir / "settings.png"), "Nastavenia", self)
-        act.setToolTip("Nastavenia")
-        act.triggered.connect(self._open_settings)
-        tb.addAction(act)
-
-        # YOLO
+        # YOLO — checkable
         self._yolo_act = QAction(_icon(self._icon_dir / "yolo.png"), "YOLO detekcia", self)
         self._yolo_act.setToolTip("Zapnúť / vypnúť automatickú YOLO detekciu")
         self._yolo_act.setCheckable(True)
         self._yolo_act.toggled.connect(self._on_yolo_toggled)
         tb.addAction(self._yolo_act)
-
-        # Uložiť
-        act = QAction(_icon(self._icon_dir / "save.png"), "Uložiť", self)
-        act.setToolTip("Uložiť obrázok (Ctrl+S)")
-        act.triggered.connect(self.save_image)
-        tb.addAction(act)
 
     def _init_draw_toolbar(self):
         from PyQt6.QtWidgets import QToolButton, QMenu
@@ -146,59 +169,44 @@ class MainWindow(QMainWindow):
         group = QActionGroup(self)
         group.setExclusive(True)
 
-        # --- Mouse ---
+        # Mouse
         act = QAction(_icon(self._icon_dir / "mouse.png"), "Mouse", self)
         act.setCheckable(True)
-        act.setToolTip("Mouse (M)")
+        act.setToolTip("Mouse  [M / Esc]")
         act.triggered.connect(lambda checked: self._tm.set_tool(None))
         group.addAction(act)
         tb.addAction(act)
         self._tool_actions["MOUSE"] = act
 
-        # --- Select — hneď za Mouse, pravý klik = menu režimov ---
+        # Select — QToolButton s kontextovým menu
         self._select_btn = QToolButton()
         self._select_btn.setIcon(_icon(self._icon_dir / "lasso.png"))
-        self._select_btn.setToolTip("Výber (S)\nPravý klik — zmena režimu")
+        self._select_btn.setToolTip("Výber  [S]\nPravý klik — zmena režimu")
         self._select_btn.setIconSize(QSize(42, 42))
         self._select_btn.setFixedSize(QSize(48, 48))
 
-        select_menu = QMenu(self)
-        act_wand = select_menu.addAction(
-            _icon(self._icon_dir / "wand.png"), "Magic Wand"
-        )
-        act_lasso = select_menu.addAction(
-            _icon(self._icon_dir / "lasso.png"), "Laso (voľný ťah)"
-        )
-        act_poly = select_menu.addAction(
-            _icon(self._icon_dir / "polylasso.png"), "Polygonálne laso"
-        )
-        act_rect = select_menu.addAction(
-            _icon(self._icon_dir / "select.png"), "Obdĺžnik"
-        )
-        act_lasso.setCheckable(True)
-        act_poly.setCheckable(True)
-        act_rect.setCheckable(True)
-        act_lasso.setChecked(True)
-        act_wand.setCheckable(True)
-        _mode_icons = {
-            SelectMode.MAGIC_WAND: "wand.png", 
-            SelectMode.LASSO: "lasso.png",
-            SelectMode.POLYGON: "polylasso.png",
-            SelectMode.RECT: "select.png",
-
+        self._mode_icons = {
+            SelectMode.MAGIC_WAND: "wand.png",
+            SelectMode.LASSO:      "lasso.png",
+            SelectMode.POLYGON:    "polylasso.png",
+            SelectMode.RECT:       "select.png",
         }
 
-        def _set_mode(mode: SelectMode, act_checked):
-            self._tm.set_tool("SELECT")
-            self._tm.current_tool_obj.set_mode(mode)
-            for a in (act_lasso, act_poly, act_rect):
-                a.setChecked(a == act_checked)
-            self._select_btn.setIcon(_icon(self._icon_dir / _mode_icons[mode]))
+        select_menu = QMenu(self)
+        select_group = QActionGroup(self)
+        select_group.setExclusive(True)
 
-        act_lasso.triggered.connect(lambda: _set_mode(SelectMode.LASSO,   act_lasso))
-        act_poly.triggered.connect( lambda: _set_mode(SelectMode.POLYGON, act_poly))
-        act_rect.triggered.connect( lambda: _set_mode(SelectMode.RECT,    act_rect))
-        act_wand.triggered.connect(lambda: _set_mode(SelectMode.MAGIC_WAND, act_wand))
+        select_items = [
+            (SelectMode.MAGIC_WAND, "wand.png",     "Magic Wand"),
+            (SelectMode.LASSO,      "lasso.png",     "Laso (voľný ťah)"),
+            (SelectMode.POLYGON,    "polylasso.png", "Polygonálne laso"),
+            (SelectMode.RECT,       "select.png",    "Obdĺžnik"),
+        ]
+        for mode, icon_name, label in select_items:
+            a = select_menu.addAction(_icon(self._icon_dir / icon_name), label)
+            a.setCheckable(True)
+            select_group.addAction(a)
+            a.triggered.connect(lambda checked, m=mode, ac=a: self._set_select_mode(m, ac))
 
         self._select_btn.clicked.connect(lambda: self._tm.set_tool("SELECT"))
         self._select_btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -207,17 +215,16 @@ class MainWindow(QMainWindow):
         )
         tb.addWidget(self._select_btn)
 
-        # --- Zvyšné nástroje ---
+        # Kresliace nástroje
         tools = [
-            ("pencil.png",      "Pencil",          "PENCIL"),
-            ("line.png",        "Line",            "LINE"),
-            ("polyline.png",    "Polyline",        "POLYLINE"),
-            ("line_dashed.png", "Polyline dashed", "POLYLINE_DASHED"),
-            ("polycurve.png",   "Polycurve",       "POLYCURVE"),
-            ("eraser.png",      "Eraser",          "ERASER"),
-            ("text.png",        "Text",            "TEXT"),
+            ("pencil.png",      "Pencil  [C]",          "PENCIL"),
+            ("line.png",        "Line  [L]",             "LINE"),
+            ("polyline.png",    "Polyline  [P]",         "POLYLINE"),
+            ("line_dashed.png", "Polyline Dashed  [D]",  "POLYLINE_DASHED"),
+            ("polycurve.png",   "Polycurve  [V]",        "POLYCURVE"),
+            ("eraser.png",      "Eraser  [E]",           "ERASER"),
+            ("text.png",        "Text  [T]",             "TEXT"),
         ]
-
         for icon_name, label, tool_name in tools:
             act = QAction(_icon(self._icon_dir / icon_name), label, self)
             act.setCheckable(True)
@@ -230,31 +237,37 @@ class MainWindow(QMainWindow):
 
         tb.addSeparator()
 
-        fwd_act = QAction(_icon(self._icon_dir / "bring_forward.png"), "Preniesť dopredu", self)
-        fwd_act.setToolTip("Preniesť vybraný objekt dopredu")
-        fwd_act.triggered.connect(self._bring_forward)
-        tb.addAction(fwd_act)
-
-        bwd_act = QAction(_icon(self._icon_dir / "send_backward.png"), "Poslať dozadu", self)
-        bwd_act.setToolTip("Poslať vybraný objekt dozadu")
-        bwd_act.triggered.connect(self._send_backward)
-        tb.addAction(bwd_act)
+        # Vrstvy
+        for icon_name, tooltip, slot in [
+            ("bring_forward.png", "Preniesť dopredu", self._bring_forward),
+            ("send_backward.png", "Poslať dozadu",    self._send_backward),
+        ]:
+            act = QAction(_icon(self._icon_dir / icon_name), tooltip, self)
+            act.setToolTip(tooltip)
+            act.triggered.connect(slot)
+            tb.addAction(act)
 
         tb.addSeparator()
 
-        # --- Undo / Redo ---
-        undo_act = QAction(_icon(self._icon_dir / "undo.png"), "Undo", self)
-        undo_act.setToolTip("Späť (Ctrl+Z)")
-        undo_act.triggered.connect(self._undo_stack.undo)
-        tb.addAction(undo_act)
+        # Undo / Redo
+        self._undo_act = QAction(_icon(self._icon_dir / "undo.png"), "Undo", self)
+        self._undo_act.setToolTip("Späť (Ctrl+Z)")
+        self._undo_act.triggered.connect(self._undo_stack.undo)
+        tb.addAction(self._undo_act)
 
-        redo_act = QAction(_icon(self._icon_dir / "redo.png"), "Redo", self)
-        redo_act.setToolTip("Znova (Ctrl+Y)")
-        redo_act.triggered.connect(self._undo_stack.redo)
-        tb.addAction(redo_act)
+        self._redo_act = QAction(_icon(self._icon_dir / "redo.png"), "Redo", self)
+        self._redo_act.setToolTip("Znova (Ctrl+Y)")
+        self._redo_act.triggered.connect(self._undo_stack.redo)
+        tb.addAction(self._redo_act)
 
-        self._undo_act = undo_act
-        self._redo_act = redo_act
+    def _set_select_mode(self, mode, act_checked):
+        from tools.select import SelectMode
+        self._tm.set_tool("SELECT")
+        self._tm.current_tool_obj.set_mode(mode)
+        act_checked.setChecked(True)
+        self._select_btn.setIcon(_icon(self._icon_dir / self._mode_icons[mode]))
+        self._settings["select_mode"] = mode.name
+        self._save_settings()
 
     def _init_brush_toolbar(self):
         tb = self._make_toolbar("Brush", "tb_brush")
@@ -265,10 +278,10 @@ class MainWindow(QMainWindow):
         self._brush_layout.setContentsMargins(4, 4, 4, 4)
 
         self._brush_slider = QSlider(Qt.Orientation.Vertical)
-        self._brush_slider.setMinimum(1)
-        self._brush_slider.setMaximum(30)
+        self._brush_slider.setRange(1, 30)
         self._brush_slider.setValue(self._tm.brush_size)
         self._brush_slider.setToolTip("Veľkosť štetca")
+        self._brush_slider.valueChanged.connect(self._on_brush_changed)
 
         self._brush_label = QLabel(str(self._tm.brush_size))
         self._brush_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -277,7 +290,6 @@ class MainWindow(QMainWindow):
             "font-weight: bold; padding: 2px; border-radius: 3px;"
         )
 
-        self._brush_slider.valueChanged.connect(self._on_brush_changed)
         self._brush_layout.addWidget(self._brush_slider)
         self._brush_layout.addWidget(self._brush_label)
         container.setLayout(self._brush_layout)
@@ -289,7 +301,7 @@ class MainWindow(QMainWindow):
         self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, tb)
 
         prev_act = QAction(_icon(self._icon_dir / "left.png"), "Predchádzajúci", self)
-        prev_act.setToolTip("Predchádzajúci obrázok")
+        prev_act.setToolTip("Predchádzajúci obrázok  [←]")
         prev_act.triggered.connect(self.go_prev)
         tb.addAction(prev_act)
 
@@ -299,46 +311,45 @@ class MainWindow(QMainWindow):
         tb.addWidget(self._nav_label)
 
         next_act = QAction(_icon(self._icon_dir / "right.png"), "Nasledujúci", self)
-        next_act.setToolTip("Nasledujúci obrázok")
+        next_act.setToolTip("Nasledujúci obrázok  [→]")
         next_act.triggered.connect(self.go_next)
         tb.addAction(next_act)
 
     # =========================================================
-    # PANELS
+    # PANELY
     # =========================================================
 
     def _init_panels(self):
         self.text_panel = TextPanel(self)
         self.dash_panel = DashPanel(self)
 
+    # =========================================================
+    # SIGNÁLY
+    # =========================================================
+
     def _connect_signals(self):
-        """Prepojí signály medzi core a GUI."""
         self._tm.tool_changed.connect(self._on_tool_changed)
         self._undo_stack.changed.connect(self._update_undo_buttons)
+        self._undo_stack.changed.connect(self._mark_dirty)
 
     # =========================================================
     # SIGNAL HANDLERS
     # =========================================================
 
     def _on_tool_changed(self, tool_name: str):
-        """Aktualizuje highlight tlačidiel a viditeľnosť panelov."""
-        # Highlight QAction tlačidiel
         key = tool_name if tool_name else "MOUSE"
         for name, act in self._tool_actions.items():
             act.setChecked(name == key)
 
-        # Highlight Select tlačidla — stylesheet namiesto setChecked
         self._select_btn.setStyleSheet(
             "QToolButton { border: 2px solid #0078d4; border-radius: 4px; }"
             if tool_name == "SELECT" else ""
         )
 
-        # Panely
         if tool_name == "TEXT":
-            text_tool = self._tm.current_tool_obj
             self.text_panel.disconnect_all()
-            if text_tool:
-                self.text_panel.connect_tool(text_tool)
+            if self._tm.current_tool_obj:
+                self.text_panel.connect_tool(self._tm.current_tool_obj)
             self.text_panel.show_centered_above(self.view)
             self.dash_panel.setVisible(False)
         elif tool_name == "POLYLINE_DASHED":
@@ -359,12 +370,14 @@ class MainWindow(QMainWindow):
         self._brush_label.setText(str(val))
 
     def _on_brush_tb_orientation(self, orientation):
-        if orientation == Qt.Orientation.Vertical:
-            self._brush_slider.setOrientation(Qt.Orientation.Vertical)
-            self._brush_layout.setDirection(QBoxLayout.Direction.TopToBottom)
-        else:
-            self._brush_slider.setOrientation(Qt.Orientation.Horizontal)
-            self._brush_layout.setDirection(QBoxLayout.Direction.LeftToRight)
+        is_vertical = orientation == Qt.Orientation.Vertical
+        self._brush_slider.setOrientation(
+            Qt.Orientation.Vertical if is_vertical else Qt.Orientation.Horizontal
+        )
+        self._brush_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom if is_vertical
+            else QBoxLayout.Direction.LeftToRight
+        )
 
     def _on_yolo_toggled(self, checked: bool):
         self._yolo_auto = checked
@@ -375,15 +388,22 @@ class MainWindow(QMainWindow):
     # =========================================================
     # VRSTVY
     # =========================================================
-    def _show_layer_feedback(self, item):
-        from PyQt6.QtWidgets import QGraphicsSimpleTextItem, QGraphicsRectItem
-        from PyQt6.QtGui import QFont, QBrush, QColor, QPen
-        from PyQt6.QtCore import QTimer, QRectF
-        from PyQt6.QtCore import Qt
 
-        # Zmaž VŠETKY staré labely — nie len posledný
+    def _bring_forward(self):
+        for item in self.view.scene.selectedItems():
+            item.setZValue(item.zValue() + 1)
+            self._show_layer_feedback(item)
+
+    def _send_backward(self):
+        for item in self.view.scene.selectedItems():
+            item.setZValue(item.zValue() - 1)
+            self._show_layer_feedback(item)
+
+    def _show_layer_feedback(self, item):
         self._hide_layer_feedback()
 
+        label = QLabel()  # použijeme QGraphicsSimpleTextItem
+        from PyQt6.QtWidgets import QGraphicsSimpleTextItem, QGraphicsRectItem
         label = QGraphicsSimpleTextItem(f"  vrstva {int(item.zValue())}  ")
         label.setFont(QFont("Arial", 9))
         label.setBrush(QBrush(QColor(255, 255, 255)))
@@ -400,47 +420,31 @@ class MainWindow(QMainWindow):
 
         self.view.scene.addItem(bg)
         self.view.scene.addItem(label)
-
-        # Ulož oba ako zoznam — nie jednotlivé atribúty
         self._layer_feedback_items = [label, bg]
 
-        # Zruš starý timer ak beží
-        if hasattr(self, "_layer_timer") and self._layer_timer:
+        if self._layer_timer:
             self._layer_timer.stop()
-
         self._layer_timer = QTimer(self)
         self._layer_timer.setSingleShot(True)
         self._layer_timer.timeout.connect(self._hide_layer_feedback)
         self._layer_timer.start(1500)
 
     def _hide_layer_feedback(self):
-        for item in getattr(self, "_layer_feedback_items", []):
+        for item in self._layer_feedback_items:
             if item and item.scene():
                 self.view.scene.removeItem(item)
         self._layer_feedback_items = []
-
-    def _bring_forward(self):
-        print(f"[layer] selected: {self.view.scene.selectedItems()}")
-        for item in self.view.scene.selectedItems():
-            item.setZValue(item.zValue() + 1)
-            self._show_layer_feedback(item)
-
-    def _send_backward(self):
-        for item in self.view.scene.selectedItems():
-            item.setZValue(item.zValue() - 1)
-            self._show_layer_feedback(item)
 
     # =========================================================
     # NAVIGÁCIA
     # =========================================================
 
     def open_folder(self):
-        # Načítaj poslednú zložku ako štartovací bod
         last = QSettings().value("last_folder", "")
         folder = QFileDialog.getExistingDirectory(self, "Otvoriť priečinok", last)
         if not folder:
             return
-        QSettings().setValue("last_folder", folder)  #  uloženie posledného priečinka
+        QSettings().setValue("last_folder", folder)
         self._image_list = collect_images(folder)
         if not self._image_list:
             self._log("Žiadne obrázky nenájdené")
@@ -452,7 +456,6 @@ class MainWindow(QMainWindow):
     def _show_image(self):
         if not self._image_list:
             return
-        # Skry panely pri prepnutí obrázka
         self.text_panel.setVisible(False)
         self.dash_panel.setVisible(False)
 
@@ -463,28 +466,31 @@ class MainWindow(QMainWindow):
             return
 
         self.view.set_image(img)
-
-        # Aktualizuj titulok okna — feedback od kolegov
         self.setWindowTitle(f"YOLO3 — {path}")
-
-        # Aktualizuj navigačný label
         self._nav_label.setText(f"{self._current_idx + 1} / {len(self._image_list)}")
+        self._update_status_size()
+        self._status_path.setText(str(path)) # aktualizuj path pre status bar
+        self._mark_clean()
 
         if self._yolo_auto:
             self._run_yolo()
 
     def go_prev(self):
+        if not self._confirm_discard():
+            return
         if self._image_list and self._current_idx > 0:
             self._current_idx -= 1
             self._show_image()
 
     def go_next(self):
+        if not self._confirm_discard():
+            return
         if self._image_list and self._current_idx < len(self._image_list) - 1:
             self._current_idx += 1
             self._show_image()
 
     # =========================================================
-    # ULOŽENIE
+    # UKLADANIE
     # =========================================================
 
     def save_image(self):
@@ -497,7 +503,6 @@ class MainWindow(QMainWindow):
         if not save_path:
             return
 
-        # Zmeň príponu podľa nastaveného formátu
         fmt = self._settings.get("save_format", "jpg")
         save_path = save_path.with_suffix(f".{fmt}")
 
@@ -506,14 +511,15 @@ class MainWindow(QMainWindow):
             self._log("Render zlyhal")
             return
 
-        if fmt == "jpg":
-            quality = self._settings.get("jpeg_quality", 95)
-            ok = img.save(str(save_path), "JPEG", quality)
-        else:
-            ok = img.save(str(save_path), "PNG")
+        ok = (
+            img.save(str(save_path), "JPEG", self._settings.get("jpeg_quality", 95))
+            if fmt == "jpg"
+            else img.save(str(save_path), "PNG")
+        )
 
         if ok:
             self._log(f"Uložené: {save_path}")
+            self._mark_clean()
         else:
             self._log(f"Uloženie zlyhalo: {save_path}")
 
@@ -527,29 +533,35 @@ class MainWindow(QMainWindow):
                 self._log(f"Vlastný priečinok neexistuje: {folder}")
                 return None
             return folder / src.name
-        else:  # subfolder
+        else:
             folder = src.parent / src.parent.name
             folder.mkdir(exist_ok=True)
             return folder / src.name
 
+    # =========================================================
+    # NASTAVENIA
+    # =========================================================
+
+    def _open_settings(self):
+        dlg = SettingsDialog(self, settings=self._settings, tool_manager=self._tm)
+        if dlg.exec():
+            self._settings = dlg.get_settings()
+            self._apply_settings()
+            self._save_settings()
+            self._log("Nastavenia uložené")
+
     def _save_settings(self):
-        s = QSettings()
-        s.setValue("app_settings", self._settings)
+        QSettings().setValue("app_settings", self._settings)
 
     def _load_settings(self):
-        s = QSettings()
-        saved = s.value("app_settings")
-        if saved:
-            self._settings = {**SETTINGS_DEFAULTS, **saved}
-        else:
-            self._settings = dict(SETTINGS_DEFAULTS)
+        saved = QSettings().value("app_settings")
+        self._settings = {**SETTINGS_DEFAULTS, **(saved or {})}
 
     # =========================================================
     # YOLO
     # =========================================================
 
     def _get_detector(self):
-        """Lazy init detektora."""
         if self._detector is None:
             from yolo.detector import YoloDetector
             self._detector = YoloDetector(self._model_path)
@@ -559,9 +571,7 @@ class MainWindow(QMainWindow):
         if not self._image_list:
             return
 
-        from PyQt6.QtWidgets import QApplication
         from items.yolo_box import YoloBox
-        from PyQt6.QtCore import QRectF
 
         if self._detector is None:
             self._log("YOLO: načítavam model...")
@@ -576,20 +586,15 @@ class MainWindow(QMainWindow):
             return
 
         try:
-            detector = self._get_detector()
-            detections = detector.detect(
-                img,
-                conf_threshold=self._settings.get("yolo_conf", 0.25)
+            detections = self._get_detector().detect(
+                img, conf_threshold=self._settings.get("yolo_conf", 0.25)
             )
         except Exception as e:
             self._log(f"YOLO chyba: {e}")
-            QApplication.restoreOverrideCursor()
-            self.setWindowTitle(f"YOLO3 — {path}")
             return
         finally:
             QApplication.restoreOverrideCursor()
-
-        self.setWindowTitle(f"YOLO3 — {path}")
+            self.setWindowTitle(f"YOLO3 — {path}")
 
         # Zmaž staré boxy
         for item in self.view.scene.items():
@@ -614,24 +619,73 @@ class MainWindow(QMainWindow):
         self._log(f"YOLO: {count} detekcií")
 
     # =========================================================
-    # NASTAVENIA
+    # DIRTY FLAG — sledovanie neuložených zmien
     # =========================================================
 
-    def _open_settings(self):
-        dlg = SettingsDialog(self, settings=self._settings, tool_manager=self._tm)
-        if dlg.exec():
-            self._settings = dlg.get_settings()
-            self._tm.bezier_radius = self._settings.get("bezier_radius", 3)
-            self._tm.set_antialiasing(self._settings.get("antialiasing", True))
+    def _mark_dirty(self):
+        if self._undo_stack.undo_count != self._clean_undo_count:
+            if not self._dirty:
+                self._dirty = True
+                self.setWindowTitle(self.windowTitle() + " *")
+        else:
+            self._mark_clean()
 
-            # Farba pozadia
-            from PyQt6.QtGui import QColor, QBrush
-            self.view.scene.setBackgroundBrush(
-                QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
-            )
+    def _mark_clean(self):
+        self._dirty = False
+        self._clean_undo_count = self._undo_stack.undo_count
+        if self._image_list:
+            self.setWindowTitle(f"YOLO3 — {self._image_list[self._current_idx]}")
 
-            self._save_settings()
-            self._log("Nastavenia uložené")
+    def _confirm_discard(self) -> bool:
+        if not self._dirty:
+            return True
+        reply = QMessageBox.question(
+            self,
+            "Neuložené zmeny",
+            "Máte neuložené zmeny. Chcete ich uložiť pred pokračovaním?",
+            QMessageBox.StandardButton.Save |
+            QMessageBox.StandardButton.Discard |
+            QMessageBox.StandardButton.Cancel,
+        )
+        if reply == QMessageBox.StandardButton.Save:
+            self.save_image()
+            return True
+        return reply == QMessageBox.StandardButton.Discard
+
+    # =========================================================
+    # STATUS BAR
+    # =========================================================
+
+    def _init_status_bar(self):
+        sb = self.statusBar()
+        self._status_tool = QLabel("Nástroj: Mouse")
+        self._status_zoom = QLabel("Zoom: 100%")
+        self._status_coords = QLabel("X: 0  Y: 0")
+        self._status_size = QLabel("")
+        self._status_path = QLabel("")
+
+        # Ľavá strana — nástroj, zoom, súradnice, rozmery
+        for lbl in (self._status_tool, self._status_zoom,
+                    self._status_coords, self._status_size):
+            lbl.setMinimumWidth(140)
+            sb.addWidget(lbl)
+
+        #  Cesta k súboru
+        sb.addWidget(self._status_path)
+        # pripoj signál na aktualizáciu súradníc
+        self.view.mouse_moved.connect(self._update_status_coords)
+
+    def _update_status_tool(self, tool_name: str):
+        self._status_tool.setText(f"Nástroj: {tool_name or 'Mouse'}")
+
+    def _update_status_coords(self, scene_pos):
+        self._status_coords.setText(f"X: {int(scene_pos.x())}  Y: {int(scene_pos.y())}")
+        self._status_zoom.setText(f"Zoom: {int(self.view.transform().m11() * 100)}%")
+
+    def _update_status_size(self):
+        if self.view.pixmap_item:
+            px = self.view.pixmap_item.pixmap()
+            self._status_size.setText(f"{px.width()} × {px.height()} px")
 
     # =========================================================
     # GEOMETRIA OKNA
@@ -645,8 +699,11 @@ class MainWindow(QMainWindow):
             self.restoreState(state)
 
     def closeEvent(self, event):
+        if not self._confirm_discard():
+            event.ignore()
+            return
         s = QSettings()
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
-        self._save_settings() # uloží nastavenia
+        self._save_settings()
         super().closeEvent(event)

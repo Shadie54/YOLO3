@@ -48,6 +48,8 @@ def register_shortcuts(main_window):
     add("Ctrl+S", main_window.save_image)
     add("Space",  view.fit_image)
     add("Delete", lambda: _delete_selected(tm))
+    add("Left", main_window.go_prev)
+    add("Right", main_window.go_next)
 
     # Ulož referenciu aby GC nezmazal skratky
     main_window._shortcuts = _shortcuts

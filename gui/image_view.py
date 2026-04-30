@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import QGraphicsView, QGraphicsScene
 from PyQt6.QtGui import QPainter, QImage, QBrush, QColor
-from PyQt6.QtCore import Qt, QRectF
+from PyQt6.QtCore import Qt, QRectF, pyqtSignal, QPointF
 
 
 class ImageView(QGraphicsView):
@@ -17,6 +17,7 @@ class ImageView(QGraphicsView):
     - undo/redo (to je UndoStack)
     - logiku nástrojov (to je ToolManager)
     """
+    mouse_moved = pyqtSignal(QPointF)
 
     def __init__(self):
         super().__init__()
@@ -38,6 +39,10 @@ class ImageView(QGraphicsView):
         # Bez scrollbarov — čistejší vzhľad
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+
+        # Mouse tracking
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
 
     # =====================
     # IMAGE
@@ -118,6 +123,17 @@ class ImageView(QGraphicsView):
             return
         factor = 1.15 if event.angleDelta().y() > 0 else 0.87
         self.scale(factor, factor)
+        # Aktualizuj zoom v status bare
+        scene_pos = self.mapToScene(event.position().toPoint())
+        self.mouse_moved.emit(scene_pos)
+
+    # =====================
+    # MOUSE TRACKING
+    # =====================
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.viewport().setMouseTracking(True)
 
     # =====================
     # EVENT ROUTING
@@ -127,11 +143,16 @@ class ImageView(QGraphicsView):
         if self.tool_manager:
             self.tool_manager.mousePressEvent(event)
         super().mousePressEvent(event)
+        scene_pos = self.mapToScene(event.position().toPoint())
+        self.mouse_moved.emit(scene_pos)
 
     def mouseMoveEvent(self, event):
+        print("[view] move")
+        super().mouseMoveEvent(event)  # ← presuň na začiatok
         if self.tool_manager:
             self.tool_manager.mouseMoveEvent(event)
-        super().mouseMoveEvent(event)
+        scene_pos = self.mapToScene(event.position().toPoint())
+        self.mouse_moved.emit(scene_pos)
 
     def mouseReleaseEvent(self, event):
         if self.tool_manager:

@@ -29,6 +29,7 @@ DEFAULTS: dict = {
     "wand_color":       "#0078d4",
     "wand_border_size": 1,           # hrúbka okraja v pixeloch
     "wand_tolerance":   10,          # flood fill tolerancia
+    "select_mode": "MAGIC_WAND",   # "LASSO" | "POLYGON" | "RECT" | "MAGIC_WAND"
 }
 
 

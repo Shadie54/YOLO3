@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from core.undo_stack import UndoStack
 
 
+
 class ToolManager(QObject):
     """
     Centrálny dispatcher nástrojov.
@@ -61,6 +62,9 @@ class ToolManager(QObject):
     # =====================
     # INIT TOOLS
     # =====================
+    @property
+    def tools(self) -> dict:
+        return self._tools
 
     def _init_tools(self):
         """Vytvorí inštancie všetkých nástrojov."""
