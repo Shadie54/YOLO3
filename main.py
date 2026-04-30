@@ -5,7 +5,7 @@ from utils.error_handler import excepthook
 
 # Globálny exception hook — zachytí všetky neošetrené výnimky
 sys.excepthook = excepthook
-
+APP_VERSION = "3.1.0"
 
 def main():
     # High-DPI podpora (dôležité pre ostré ikony na 4K/Retina displejoch)
@@ -15,6 +15,7 @@ def main():
 
     app = QApplication(sys.argv)
     app.setApplicationName("YOLO3")
+    app.setApplicationVersion(APP_VERSION)
     app.setOrganizationName("YOLO3")
 
     # Import tu — až po vytvorení QApplication

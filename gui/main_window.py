@@ -3,27 +3,30 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from PyQt6.QtCore import Qt, QSize, QSettings, QRectF, QTimer
+from PyQt6.QtGui import QIcon, QAction, QActionGroup, QBrush, QColor, QPen, QFont
 from PyQt6.QtWidgets import (
     QMainWindow, QToolBar, QFileDialog, QDockWidget,
-    QPlainTextEdit, QLabel, QSlider, QWidget,
-    QBoxLayout, QHBoxLayout, QApplication, QMessageBox
+    QLabel, QSlider, QWidget,
+    QBoxLayout, QApplication, QMessageBox
 )
-from PyQt6.QtGui import QIcon, QAction, QActionGroup, QBrush, QColor, QPen, QFont
-from PyQt6.QtCore import Qt, QSize, QSettings, QRectF, QTimer
 
-from gui.image_view import ImageView
-from gui.panels.text_panel import TextPanel
-from gui.panels.dash_panel import DashPanel
-from gui.shortcuts import register_shortcuts
 from core.tool_manager import ToolManager
 from core.undo_stack import UndoStack
-from utils.settings import SettingsDialog, DEFAULTS as SETTINGS_DEFAULTS
+from gui.image_view import ImageView
+from gui.panels.dash_panel import DashPanel
+from gui.panels.text_panel import TextPanel
+from gui.shortcuts import register_shortcuts
 from utils.image_utils import load_image, collect_images
+from utils.settings import SettingsDialog, DEFAULTS as SETTINGS_DEFAULTS
 
 
 def _icon(path: Path) -> QIcon:
     return QIcon(str(path)) if path.exists() else QIcon()
-
+try:
+    from main import APP_VERSION
+except ImportError:
+    APP_VERSION = ""
 
 class MainWindow(QMainWindow):
     """
@@ -39,7 +42,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("YOLO3")
+        self.setWindowTitle(f"YOLO3  v{QApplication.applicationVersion()}")
 
         self._base     = self._resolve_base_path()
         self._icon_dir = self._base / "assets" / "icons"
@@ -65,12 +68,13 @@ class MainWindow(QMainWindow):
         self.view.tool_manager = self._tm
 
         # UI inicializácia
-        self._init_log_panel()
         self._init_actions_toolbar()
         self._init_draw_toolbar()
         self._init_brush_toolbar()
         self._init_nav_toolbar()
         self._init_panels()
+        self._init_log_panel()
+        self._init_thumbnails_panel()
         self._init_status_bar()
         self._connect_signals()
 
@@ -96,6 +100,11 @@ class MainWindow(QMainWindow):
         self.view.scene.setBackgroundBrush(
             QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
         )
+        thumb_size = self._settings.get("thumb_size", 80)
+        self._thumb_list.setIconSize(QSize(thumb_size, thumb_size))
+        # Reload thumbnailov s novou veľkosťou
+        if self._image_list:
+            self._load_thumbnails()
 
     def _restore_select_mode(self):
         """Obnoví posledný použitý režim Select toolu."""
@@ -109,20 +118,195 @@ class MainWindow(QMainWindow):
             pass
 
     # =========================================================
-    # LOG
+    # LOG PANEL
     # =========================================================
 
     def _init_log_panel(self):
-        self._log_edit = QPlainTextEdit()
+        from PyQt6.QtWidgets import QTextEdit
+        self._log_edit = QTextEdit()
         self._log_edit.setReadOnly(True)
-        self._log_edit.setMaximumBlockCount(500)
         dock = QDockWidget("Log", self)
         dock.setObjectName("log_dock")
         dock.setWidget(self._log_edit)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock)
 
     def _log(self, msg: str):
-        self._log_edit.appendPlainText(msg)
+        from PyQt6.QtCore import QDateTime
+        time = QDateTime.currentDateTime().toString("hh:mm:ss")
+        self._log_edit.append(f"{time}  {msg}")
+
+    # =========================================================
+    # MINIATÚRY — nové metódy, pridaj do MainWindow
+    # =========================================================
+
+    def _init_thumbnails_panel(self):
+        """Dock panel s miniatúrami obrázkov v priečinku."""
+        from PyQt6.QtWidgets import QListWidget
+        from PyQt6.QtCore import QSize
+
+        self._thumb_list = QListWidget()
+        self._thumb_list.setViewMode(QListWidget.ViewMode.IconMode)
+        self._thumb_list.setIconSize(QSize(80, 80))
+        self._thumb_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self._thumb_list.setMovement(QListWidget.Movement.Static)
+        self._thumb_list.setSpacing(4)
+        self._thumb_list.setWordWrap(True)
+        self._thumb_list.itemClicked.connect(self._on_thumbnail_clicked)
+
+        dock = QDockWidget("Obrázky", self)
+        dock.setObjectName("thumb_dock")
+        dock.setWidget(self._thumb_list)
+        dock.setMinimumWidth(200)
+        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
+
+        # Floating náhľad
+        self._thumb_preview = QLabel(self)
+        self._thumb_preview.setWindowFlags(
+            Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint
+        )
+        self._thumb_preview.setStyleSheet(
+            "border: 2px solid #0078d4; background: #1e1e1e;"
+        )
+        self._thumb_preview.setVisible(False)
+        self._thumb_preview.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+
+        self._thumb_list.itemEntered.connect(self._on_thumb_hover)
+        self._thumb_list.setMouseTracking(True)
+        # Skryje náhľad keď myš opustí panel
+        self._thumb_list.leaveEvent = lambda e: self._thumb_preview.setVisible(False)
+
+    def _on_thumb_hover(self, item):
+        from PyQt6.QtGui import QPixmap, QCursor
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        if idx is None or idx >= len(self._image_list):
+            return
+
+        path = self._image_list[idx]
+        try:
+            import cv2
+            import numpy as np
+            with open(path, "rb") as f:
+                data = np.frombuffer(f.read(), dtype=np.uint8)
+            img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+            if img is None:
+                return
+            h, w = img.shape[:2]
+            # Náhľad 300px na dlhšej strane
+            preview_size = 300
+            scale = preview_size / max(h, w)
+            nh, nw = int(h * scale), int(w * scale)
+            small = cv2.resize(img, (nw, nh))
+            rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+            from PyQt6.QtGui import QImage
+            qi = QImage(bytes(rgb.data), nw, nh, nw * 3,
+                        QImage.Format.Format_RGB888).copy()
+            px = QPixmap.fromImage(qi)
+            self._thumb_preview.setPixmap(px)
+            self._thumb_preview.resize(nw + 4, nh + 4)
+
+            # Umiestni vedľa kurzora
+            cursor = QCursor.pos()
+            self._thumb_preview.move(cursor.x() - nw - 20, cursor.y() - nh // 2)
+            self._thumb_preview.setVisible(True)
+        except Exception:
+            self._thumb_preview.setVisible(False)
+
+    def _load_thumbnails(self):
+        """Načíta miniatúry na pozadí — neblokuje UI."""
+        from PyQt6.QtCore import QThread, pyqtSignal, QObject
+        from PyQt6.QtGui import QPixmap
+        from PyQt6.QtWidgets import QListWidgetItem
+        from PyQt6.QtCore import QSize
+        import cv2
+
+        self._thumb_list.clear()
+        thumb_size = self._settings.get("thumb_size", 80)
+        # Najprv pridaj placeholder položky
+        for i, path in enumerate(self._image_list):
+            item = QListWidgetItem(path.name)
+            item.setData(Qt.ItemDataRole.UserRole, i)
+
+            item.setSizeHint(QSize(thumb_size + 20, thumb_size + 30))
+            self._thumb_list.addItem(item)
+
+        # Načítaj miniatúry na pozadí
+        class ThumbLoader(QObject):
+            loaded = pyqtSignal(int, object)  # index, QPixmap
+            finished = pyqtSignal()
+
+            def __init__(self, paths, thumb_size=80):
+                super().__init__()
+                self._paths = paths
+                self._thumb_size = thumb_size  # ← pridaj
+                self._running = True
+
+            def stop(self):
+                self._running = False
+
+            def run(self):
+                import numpy as np
+                for i, path in enumerate(self._paths):
+                    if not self._running:
+                        break
+                    try:
+                        with open(path, "rb") as f:
+                            data = np.frombuffer(f.read(), dtype=np.uint8)
+                        img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+                        if img is not None:
+                            h, w = img.shape[:2]
+                            scale = self._thumb_size / max(h, w)
+                            nh, nw = int(h * scale), int(w * scale)
+                            small = cv2.resize(img, (nw, nh))
+                            rgb = cv2.cvtColor(small, cv2.COLOR_BGR2RGB)
+                            from PyQt6.QtGui import QImage
+                            qi = QImage(bytes(rgb.data), nw, nh, nw * 3,
+                                        QImage.Format.Format_RGB888).copy()
+                            px = QPixmap.fromImage(qi)
+                            self.loaded.emit(i, px)
+                    except Exception:
+                        pass
+                self.finished.emit()
+
+        # Zastaví predchádzajúce načítanie ak beží
+        if hasattr(self, "_thumb_thread") and self._thumb_thread.isRunning():
+            self._thumb_loader.stop()
+            self._thumb_thread.quit()
+            self._thumb_thread.wait()
+
+        self._thumb_loader = ThumbLoader(self._image_list, thumb_size)
+        self._thumb_thread = QThread()
+        self._thumb_loader.moveToThread(self._thumb_thread)
+        self._thumb_thread.started.connect(self._thumb_loader.run)
+        self._thumb_loader.loaded.connect(self._on_thumb_loaded)
+        self._thumb_loader.finished.connect(self._thumb_thread.quit)
+        self._thumb_thread.start()
+
+    def _on_thumb_loaded(self, index: int, pixmap):
+        from PyQt6.QtGui import QIcon
+        item = self._thumb_list.item(index)
+        if item:
+            item.setIcon(QIcon(pixmap))
+
+    def _update_thumbnail_selection(self):
+        """Zvýrazní aktuálny obrázok v paneli miniatúr."""
+        self._thumb_list.blockSignals(True)
+        for i in range(self._thumb_list.count()):
+            item = self._thumb_list.item(i)
+            if item and item.data(Qt.ItemDataRole.UserRole) == self._current_idx:
+                self._thumb_list.setCurrentItem(item)
+                self._thumb_list.scrollToItem(item)
+                break
+        self._thumb_list.blockSignals(False)
+
+    def _on_thumbnail_clicked(self, item):
+        idx = item.data(Qt.ItemDataRole.UserRole)
+        if idx == self._current_idx:
+            return
+        if not self._confirm_discard():
+            self._update_thumbnail_selection()  # vráť highlight
+            return
+        self._current_idx = idx
+        self._show_image()
 
     # =========================================================
     # TOOLBARY
@@ -261,7 +445,6 @@ class MainWindow(QMainWindow):
         tb.addAction(self._redo_act)
 
     def _set_select_mode(self, mode, act_checked):
-        from tools.select import SelectMode
         self._tm.set_tool("SELECT")
         self._tm.current_tool_obj.set_mode(mode)
         act_checked.setChecked(True)
@@ -452,6 +635,7 @@ class MainWindow(QMainWindow):
         self._current_idx = 0
         self._show_image()
         self._log(f"Otvorený priečinok: {folder} ({len(self._image_list)} obrázkov)")
+        self._load_thumbnails()
 
     def _show_image(self):
         if not self._image_list:
@@ -466,11 +650,12 @@ class MainWindow(QMainWindow):
             return
 
         self.view.set_image(img)
-        self.setWindowTitle(f"YOLO3 — {path}")
+        self.setWindowTitle(f"YOLO3  v{APP_VERSION} — {path.name}")
         self._nav_label.setText(f"{self._current_idx + 1} / {len(self._image_list)}")
         self._update_status_size()
         self._status_path.setText(str(path)) # aktualizuj path pre status bar
         self._mark_clean()
+        self._update_thumbnail_selection()
 
         if self._yolo_auto:
             self._run_yolo()
@@ -575,7 +760,7 @@ class MainWindow(QMainWindow):
 
         if self._detector is None:
             self._log("YOLO: načítavam model...")
-            self.setWindowTitle(f"{self.windowTitle()} — načítavam model...")
+            self._status_tool.setText("YOLO: načítavam model...")
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             QApplication.processEvents()
 
@@ -594,7 +779,7 @@ class MainWindow(QMainWindow):
             return
         finally:
             QApplication.restoreOverrideCursor()
-            self.setWindowTitle(f"YOLO3 — {path}")
+            self._update_status_tool(self._tm.current_tool or "")
 
         # Zmaž staré boxy
         for item in self.view.scene.items():
@@ -612,6 +797,7 @@ class MainWindow(QMainWindow):
                 QRectF(x1, y1, x2 - x1, y2 - y1),
                 label=label,
                 pixmap_item=self.view.pixmap_item,
+                on_erase=self._undo_stack.push,
             )
             self.view.scene.addItem(box)
             count += 1
@@ -634,7 +820,8 @@ class MainWindow(QMainWindow):
         self._dirty = False
         self._clean_undo_count = self._undo_stack.undo_count
         if self._image_list:
-            self.setWindowTitle(f"YOLO3 — {self._image_list[self._current_idx]}")
+            name = self._image_list[self._current_idx].name
+            self.setWindowTitle(f"YOLO3  v{APP_VERSION} — {name}")
 
     def _confirm_discard(self) -> bool:
         if not self._dirty:
@@ -645,7 +832,7 @@ class MainWindow(QMainWindow):
             "Máte neuložené zmeny. Chcete ich uložiť pred pokračovaním?",
             QMessageBox.StandardButton.Save |
             QMessageBox.StandardButton.Discard |
-            QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel
         )
         if reply == QMessageBox.StandardButton.Save:
             self.save_image()

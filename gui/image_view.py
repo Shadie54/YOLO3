@@ -147,7 +147,6 @@ class ImageView(QGraphicsView):
         self.mouse_moved.emit(scene_pos)
 
     def mouseMoveEvent(self, event):
-        print("[view] move")
         super().mouseMoveEvent(event)  # ← presuň na začiatok
         if self.tool_manager:
             self.tool_manager.mouseMoveEvent(event)

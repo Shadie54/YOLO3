@@ -15,10 +15,11 @@ class YoloBox(QGraphicsRectItem):
     COLOR_NORMAL = QColor(220, 50, 50)      # červená
     COLOR_HOVER  = QColor(255, 220, 0)      # žltá pri hoveri
 
-    def __init__(self, rect: QRectF, label: str, pixmap_item: QGraphicsPixmapItem = None):
+    def __init__(self, rect: QRectF, label: str, pixmap_item=None, on_erase=None):
         super().__init__(rect)
         self.label = label
         self._pixmap_item = pixmap_item
+        self._on_erase = on_erase  # ← callback
 
         self._set_style(self.COLOR_NORMAL)
         self.setAcceptHoverEvents(True)
@@ -85,5 +86,8 @@ class YoloBox(QGraphicsRectItem):
         white.setBrush(QBrush(QColor(255, 255, 255)))
         white.setZValue(0)  # ← nad pixmap (-1) ale pod novými kreslenými objektmi
         scene.addItem(white)
+        # Zaregistruj patch do undo stacku
+        if self._on_erase:
+            self._on_erase(white)
 
         scene.removeItem(self)

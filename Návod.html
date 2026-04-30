@@ -13,12 +13,11 @@
     --bg3:      #1e2335;
     --border:   #2a3050;
     --accent:   #4f8ef7;
-    --accent2:  #7c5cbf;
-    --text: #e8eaf0;
+    --text:     #dde3f5;
     --text-dim: #9aa3bd;
     --green:    #3ecf6e;
     --amber:    #f5a623;
-    --red:      #e85d5d;
+    --red:      #f44747;
     --mono:     'IBM Plex Mono', monospace;
     --sans:     'IBM Plex Sans', sans-serif;
   }
@@ -33,91 +32,88 @@
     line-height: 1.75;
   }
 
-  /* ── HEADER ── */
+  /* HEADER */
   header {
-    background: var(--bg2);
+    background: linear-gradient(135deg, #0f1117 0%, #1a1f35 100%);
     border-bottom: 1px solid var(--border);
-    padding: 36px 48px 28px;
+    padding: 32px 48px;
     display: flex;
-    align-items: flex-end;
-    gap: 20px;
+    align-items: center;
+    gap: 24px;
   }
 
-  header h1 {
-    font-size: 28px;
-    font-weight: 600;
-    letter-spacing: -0.5px;
-    color: #fff;
-  }
+  .header-logo h1 { font-size: 32px; font-weight: 600; color: #fff; letter-spacing: -1px; }
+  .header-logo h1 span { color: var(--accent); }
+  .header-logo p { color: var(--text-dim); font-size: 13px; margin-top: 2px; }
 
-  header h1 span {
+  .header-badge { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+
+  .version-badge {
+    background: rgba(79,142,247,.15);
+    border: 1px solid rgba(79,142,247,.3);
     color: var(--accent);
-  }
-
-  header p {
-    color: var(--text-dim);
-    font-size: 15px;
-    margin-left: auto;
     font-family: var(--mono);
+    font-size: 13px;
+    padding: 4px 12px;
+    border-radius: 20px;
   }
 
-  /* ── LAYOUT ── */
+  .header-badge p { color: var(--text-dim); font-size: 12px; font-family: var(--mono); }
+
+  /* LAYOUT */
   .container {
-    max-width: 1100px;
+    max-width: 1160px;
     margin: 0 auto;
     padding: 40px 48px;
     display: grid;
-    grid-template-columns: 220px 1fr;
-    gap: 40px;
+    grid-template-columns: 210px 1fr;
+    gap: 48px;
     align-items: start;
   }
 
-  /* ── NAV ── */
+  /* NAV */
   nav {
     position: sticky;
     top: 24px;
     background: var(--bg2);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px 0;
-  }
-
-  nav a {
-    display: block;
-    padding: 7px 20px;
-    color: var(--text-dim);
-    text-decoration: none;
-    font-size: 15px;
-    transition: color .15s, background .15s;
-    border-left: 2px solid transparent;
-  }
-
-  nav a:hover {
-    color: var(--text);
-    background: var(--bg3);
-    border-left-color: var(--accent);
+    border-radius: 10px;
+    padding: 12px 0;
   }
 
   nav .nav-section {
-    padding: 12px 20px 4px;
+    padding: 10px 18px 4px;
     font-size: 10px;
     text-transform: uppercase;
-    letter-spacing: 1.2px;
+    letter-spacing: 1.4px;
     color: var(--text-dim);
     font-family: var(--mono);
   }
 
-  /* ── CONTENT ── */
-  .content section {
-    margin-bottom: 48px;
+  nav a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 18px;
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 14px;
+    transition: color .15s, background .15s, border-left-color .15s;
+    border-left: 2px solid transparent;
   }
 
+  nav a:hover { color: var(--text); background: var(--bg3); border-left-color: var(--accent); }
+  nav a .nav-icon { font-size: 13px; }
+
+  /* SEKCIE */
+  .content section { margin-bottom: 56px; }
+
   h2 {
-    font-size: 18px;
+    font-size: 19px;
     font-weight: 600;
     color: #fff;
-    margin-bottom: 16px;
-    padding-bottom: 10px;
+    margin-bottom: 18px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
@@ -126,7 +122,7 @@
 
   h2 .section-num {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 12px;
     color: var(--accent);
     background: rgba(79,142,247,.12);
     padding: 2px 8px;
@@ -134,83 +130,75 @@
   }
 
   h3 {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 600;
-    color: #fff;
-    margin: 20px 0 8px;
+    color: var(--text-dim);
+    margin: 22px 0 10px;
+    text-transform: uppercase;
+    letter-spacing: .8px;
   }
 
-  p { margin-bottom: 10px; color: var(--text); }
+  p { margin-bottom: 10px; }
 
-  /* ── TOOL CARDS ── */
+  /* TOOL CARDS */
   .tool-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
     margin-top: 8px;
   }
 
   .tool-card {
     background: var(--bg2);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 16px 18px;
-    transition: border-color .2s;
+    transition: border-color .2s, box-shadow .2s;
   }
 
-  .tool-card:hover { border-color: var(--accent); }
-
-  .tool-card .tool-header {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
+  .tool-card:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(79,142,247,.15);
   }
+
+  .tool-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 
   .tool-icon {
-    width: 32px; height: 32px;
+    width: 34px; height: 34px;
     background: var(--bg3);
     border: 1px solid var(--border);
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    flex-shrink: 0;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
   }
 
-  .tool-card .tool-name {
-    font-weight: 600;
-    color: #fff;
-    font-size: 16px;
-  }
+  .tool-name { font-weight: 600; color: #fff; font-size: 15px; flex: 1; }
 
-  .tool-card .tool-key {
-    margin-left: auto;
+  .tool-key {
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 12px;
     background: var(--bg3);
     border: 1px solid var(--border);
     padding: 2px 8px;
     border-radius: 4px;
     color: var(--accent);
+    white-space: nowrap;
   }
 
-  .tool-card p {
-    font-size: 15px;
-    color: var(--text-dim);
-    margin-bottom: 8px;
-  }
+  .tool-card > p { font-size: 14px; color: var(--text-dim); margin-bottom: 10px; }
 
   .tool-steps {
     list-style: none;
     padding: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    margin-top: 4px;
   }
 
   .tool-steps li {
-    font-size: 14px;
+    font-size: 13px;
     color: var(--text-dim);
-    padding: 3px 0 3px 16px;
+    padding: 3px 0 3px 18px;
     position: relative;
   }
 
@@ -219,29 +207,67 @@
     position: absolute;
     left: 0;
     color: var(--accent);
-    font-size: 13px;
+    font-size: 11px;
+    top: 5px;
   }
 
-  /* ── SHORTCUTS TABLE ── */
-  .shortcuts-grid {
+  /* PATCH NOTES */
+  .patch-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 12px;
+    margin-bottom: 20px;
   }
+
+  .patch-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .patch-title {
+    font-weight: 600;
+    color: #fff;
+    font-size: 14px;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .patch-card ul { list-style: none; padding: 0; }
+
+  .patch-card ul li {
+    font-size: 13px;
+    color: var(--text-dim);
+    padding: 3px 0 3px 16px;
+    position: relative;
+  }
+
+  .patch-card ul li::before {
+    content: '✓';
+    position: absolute;
+    left: 0;
+    color: var(--green);
+    font-size: 11px;
+  }
+
+  /* SKRATKY */
+  .shortcuts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
   .shortcut-group {
     background: var(--bg2);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
   }
 
-  .shortcut-group .group-title {
+  .group-title {
     background: var(--bg3);
-    padding: 8px 14px;
-    font-size: 13px;
+    padding: 8px 16px;
+    font-size: 11px;
     text-transform: uppercase;
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
     color: var(--text-dim);
     font-family: var(--mono);
     border-bottom: 1px solid var(--border);
@@ -250,68 +276,52 @@
   .shortcut-row {
     display: flex;
     align-items: center;
-    padding: 8px 14px;
+    padding: 9px 16px;
     border-bottom: 1px solid var(--border);
     gap: 10px;
   }
 
   .shortcut-row:last-child { border-bottom: none; }
-
-  .shortcut-row .desc {
-    font-size: 15px;
-    color: var(--text);
-    flex: 1;
-  }
+  .shortcut-row .desc { font-size: 14px; color: var(--text); flex: 1; }
 
   kbd {
     display: inline-block;
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 12px;
     background: var(--bg3);
     border: 1px solid var(--border);
-    border-bottom: 2px solid var(--text-dim);
-    padding: 2px 7px;
+    border-bottom: 2px solid #3a3f5a;
+    padding: 2px 8px;
     border-radius: 4px;
     color: var(--amber);
     white-space: nowrap;
   }
 
-  /* ── YOLO SECTION ── */
-  .yolo-flow {
+  /* FLOW */
+  .flow {
     display: flex;
     align-items: center;
-    gap: 0;
-    margin: 16px 0;
     flex-wrap: wrap;
+    gap: 4px;
+    margin: 16px 0;
   }
 
-  .yolo-step {
+  .flow-step {
     background: var(--bg2);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 12px 16px;
-    font-size: 15px;
     text-align: center;
-    min-width: 140px;
+    min-width: 130px;
+    flex: 1;
   }
 
-  .yolo-step .step-num {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--accent);
-    margin-bottom: 4px;
-  }
+  .flow-step .step-num { font-family: var(--mono); font-size: 10px; color: var(--accent); margin-bottom: 4px; }
+  .flow-step .step-label { color: #fff; font-weight: 600; font-size: 14px; }
+  .flow-step .step-desc { color: var(--text-dim); font-size: 12px; margin-top: 2px; }
+  .flow-arrow { color: var(--text-dim); font-size: 18px; padding: 0 4px; flex-shrink: 0; }
 
-  .yolo-step .step-label { color: #fff; font-weight: 600; }
-  .yolo-step .step-desc  { color: var(--text-dim); font-size: 13px; margin-top: 2px; }
-
-  .yolo-arrow {
-    color: var(--text-dim);
-    font-size: 18px;
-    padding: 0 8px;
-  }
-
-  /* ── TIPS ── */
+  /* TIPY */
   .tip {
     background: var(--bg2);
     border: 1px solid var(--border);
@@ -319,44 +329,66 @@
     border-radius: 0 8px 8px 0;
     padding: 12px 16px;
     margin: 12px 0;
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .tip.warn  { border-left-color: var(--amber); }
   .tip.green { border-left-color: var(--green); }
-
   .tip strong { color: #fff; }
 
-  /* ── SETTINGS TABLE ── */
-  .settings-table {
+  /* TABUĽKY */
+  .data-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 15px;
+    font-size: 14px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
   }
 
-  .settings-table th {
+  .data-table th {
     text-align: left;
-    padding: 8px 14px;
+    padding: 9px 14px;
     background: var(--bg3);
     color: var(--text-dim);
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 11px;
     text-transform: uppercase;
     letter-spacing: .8px;
     border-bottom: 1px solid var(--border);
   }
 
-  .settings-table td {
+  .data-table td {
     padding: 10px 14px;
     border-bottom: 1px solid var(--border);
     color: var(--text);
     vertical-align: top;
   }
 
-  .settings-table tr:last-child td { border-bottom: none; }
-  .settings-table td:first-child { color: #fff; font-weight: 600; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table td:first-child { color: #fff; font-weight: 600; }
 
-  /* ── TAG ── */
+  /* STATUS BAR DEMO */
+  .statusbar-demo {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    display: flex;
+    gap: 24px;
+    margin: 12px 0;
+    flex-wrap: wrap;
+  }
+
+  .statusbar-demo span { color: var(--text); }
+  .statusbar-demo .dim { color: var(--text-dim); }
+
+  /* TAG */
   .tag {
     display: inline-block;
     font-size: 10px;
@@ -366,53 +398,49 @@
     margin-left: 6px;
     vertical-align: middle;
   }
-  .tag.new  { background: rgba(62,207,110,.15); color: var(--green); border: 1px solid rgba(62,207,110,.3); }
-  .tag.tip  { background: rgba(79,142,247,.15); color: var(--accent); border: 1px solid rgba(79,142,247,.3); }
+
+  .tag.new { background: rgba(62,207,110,.15); color: var(--green); border: 1px solid rgba(62,207,110,.3); }
 </style>
 </head>
 <body>
 
 <header>
-  <div>
+  <div class="header-logo">
     <h1>YOLO<span>3</span></h1>
-    <div style="color:var(--text-dim);font-size:13px;margin-top:4px;">Nástroj na úpravu miestopisov a technických kresieb</div>
+    <p>Nástroj na úpravu miestopisov a technických kresieb</p>
   </div>
-  <p>Používateľský návod</p>
+  <div class="header-badge">
+    <span class="version-badge">v3.1.0</span>
+    <p>Používateľský návod</p>
+  </div>
 </header>
 
 <div class="container">
 
-  <!-- NAV -->
   <nav>
     <div class="nav-section">Obsah</div>
-    <a href="#patches">Čo je nové v 3.1.0</a>
-    <a href="#zaciatok">Začíname</a>
-    <a href="#nastroje">Nástroje</a>
-    <a href="#select">Výber a kopírovanie</a>
-    <a href="#yolo">YOLO detekcia</a>
-    <a href="#text">Textový nástroj</a>
-    <a href="#vrstvy">Vrstvy objektov</a>
-    <a href="#skratky">Klávesové skratky</a>
-    <a href="#nastavenia">Nastavenia</a>
-    <a href="#ulozenie">Ukladanie</a>
-      </nav>
+    <a href="#patches"><span class="nav-icon">🆕</span> Čo je nové</a>
+    <a href="#zaciatok"><span class="nav-icon">🚀</span> Začíname</a>
+    <a href="#nastroje"><span class="nav-icon">✏️</span> Nástroje</a>
+    <a href="#select"><span class="nav-icon">🪄</span> Výber</a>
+    <a href="#yolo"><span class="nav-icon">🎯</span> YOLO</a>
+    <a href="#text"><span class="nav-icon">T</span> Text</a>
+    <a href="#vrstvy"><span class="nav-icon">⬆</span> Vrstvy</a>
+    <a href="#thumbnails"><span class="nav-icon">🖼</span> Miniatúry</a>
+    <a href="#skratky"><span class="nav-icon">⌨️</span> Skratky</a>
+    <a href="#nastavenia"><span class="nav-icon">⚙️</span> Nastavenia</a>
+  </nav>
 
-  <!-- CONTENT -->
   <div class="content">
 
-
-    <!-- PATCH NOTES -->
+    <!-- 01 PATCH NOTES -->
     <section id="patches">
       <h2><span class="section-num">01</span> Čo je nové vo verzii 3.1.0</h2>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
-
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">🪄</div>
-            <span class="tool-name">Magic Wand — kompletný upgrade</span>
-          </div>
-          <ul class="tool-steps">
+      <div class="patch-grid">
+        <div class="patch-card">
+          <div class="patch-title">🪄 Magic Wand — upgrade</div>
+          <ul>
             <li>Animovaný overlay — pulzujúci alebo behajúce mravce</li>
             <li>Shift+klik = multiselect (pridávanie oblastí)</li>
             <li>Nastaviteľná farba, hrúbka okraja a tolerancia</li>
@@ -420,76 +448,47 @@
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">💾</div>
-            <span class="tool-name">Ukladanie — nové možnosti</span>
-          </div>
-          <ul class="tool-steps">
-            <li>Podpora PNG (bezstratový formát)</li>
-            <li>Nastaviteľná kvalita JPG (50–100)</li>
-            <li>Indikátor neuložených zmien v záhlaví okna (*)</li>
-            <li>Potvrdenie pri prepnutí obrázka so zmenami</li>
+        <div class="patch-card">
+          <div class="patch-title">💾 Ukladanie</div>
+          <ul>
+            <li>Podpora PNG — bezstratový formát</li>
+            <li>Nastaviteľná kvalita JPG (75–100)</li>
+            <li>Indikátor neuložených zmien (*) v záhlaví</li>
+            <li>Potvrdenie pri prepnutí so zmenami</li>
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">⚙️</div>
-            <span class="tool-name">Nastavenia — kategorizácia</span>
-          </div>
-          <ul class="tool-steps">
-            <li>Rozdelené do záložiek: Ukladanie, Kreslenie, YOLO, Magic Wand</li>
-            <li>Nastavenia sa pamätajú pri novom spustení</li>
-            <li>Farba pozadia mimo obrázka</li>
-            <li>YOLO confidence threshold</li>
+        <div class="patch-card">
+          <div class="patch-title">⚙️ Nastavenia</div>
+          <ul>
+            <li>Záložky: Ukladanie, Kreslenie, YOLO, Magic Wand</li>
+            <li>Pamätajú sa pri novom spustení</li>
+            <li>Farba pozadia, YOLO confidence, veľkosť miniatúr</li>
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">📊</div>
-            <span class="tool-name">Status bar</span>
-          </div>
-          <ul class="tool-steps">
+        <div class="patch-card">
+          <div class="patch-title">📊 Status bar</div>
+          <ul>
             <li>Aktuálny nástroj, zoom, súradnice kurzora</li>
-            <li>Rozmery obrázka</li>
-            <li>Aktualizuje sa v reálnom čase</li>
+            <li>Rozmery a cesta k obrázku</li>
+            <li>Aktualizácia v reálnom čase</li>
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">🔍</div>
-            <span class="tool-name">Select tool — nové režimy</span>
-          </div>
-          <ul class="tool-steps">
-            <li>Magic Wand pridaný do menu výberu</li>
-            <li>Zapamätanie posledného použitého režimu</li>
-            <li>Pravý klik na tlačidlo = zmena režimu</li>
+        <div class="patch-card">
+          <div class="patch-title">🖼 Miniatúry</div>
+          <ul>
+            <li>Bočný panel s náhľadmi všetkých obrázkov</li>
+            <li>Hover = väčší náhľad vedľa kurzora</li>
+            <li>Nastaviteľná veľkosť miniatúr</li>
+            <li>Lazy loading — neblokuje UI</li>
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">🐛</div>
-            <span class="tool-name">Opravené bugy</span>
-          </div>
-          <ul class="tool-steps">
-            <li>Crash pri prepnutí obrázka s nedokončeným nástrojom</li>
-            <li>Undo/Redo stack sa resetuje pri novom obrázku</li>
-            <li>Kreslenie cez vymazaný YOLO box funguje správne</li>
-            <li>Ceruzka — opravená čiara z ľavého horného rohu</li>
-            <li>Dash panel — čísla sa správne aktualizujú</li>
-          </ul>
-        </div>
-
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">⌨️</div>
-            <span class="tool-name">Nové klávesové skratky</span>
-          </div>
-          <ul class="tool-steps">
+        <div class="patch-card">
+          <div class="patch-title">⌨️ Nové skratky</div>
+          <ul>
             <li>← / → navigácia medzi obrázkami</li>
             <li>Ctrl+Y pre Redo</li>
             <li>Ctrl+S pre uloženie</li>
@@ -497,35 +496,55 @@
           </ul>
         </div>
 
-        <div class="tool-card">
-          <div class="tool-header">
-            <div class="tool-icon">📝</div>
-            <span class="tool-name">Text tool — vylepšenia</span>
-          </div>
-          <ul class="tool-steps">
-            <li>Klik na hranu = výber ako objekt (nie písanie)</li>
-            <li>Klik mimo = uzavrie aktívny textbox</li>
-            <li>Delete na vybraný textbox funguje správne</li>
+        <div class="patch-card">
+          <div class="patch-title">🐛 Opravené bugy</div>
+          <ul>
+            <li>Crash pri prepnutí obrázka s nedokončeným nástrojom</li>
+            <li>Undo/Redo stack sa resetuje pri novom obrázku</li>
+            <li>Mazanie YOLO boxov je v undo stacku</li>
+            <li>Kreslenie cez vymazaný YOLO box funguje správne</li>
+            <li>Dash panel — čísla sa správne aktualizujú</li>
           </ul>
         </div>
 
+        <div class="patch-card">
+          <div class="patch-title">📝 Text tool</div>
+          <ul>
+            <li>Klik na hranu = výber ako objekt</li>
+            <li>Klik mimo = finalizuj aktívny textbox</li>
+            <li>Delete na vybraný textbox funguje správne</li>
+          </ul>
+        </div>
       </div>
 
-      <div class="tip green"><strong>Verzia 3.1.0</strong> — stabilná verzia s kompletným refaktoringom kódu, opravenou štruktúrou projektu a výrazne lepšou stabilitou oproti verzii 3.0.</div>
+      <div class="tip green"><strong>Verzia 3.1.0</strong> — kompletný refaktoring kódu, opravená štruktúra projektu a výrazne lepšia stabilita oproti verzii 3.0.</div>
     </section>
 
-    <!-- ZAČÍNAME -->
+    <!-- 02 ZAČÍNAME -->
     <section id="zaciatok">
       <h2><span class="section-num">02</span> Začíname</h2>
-      <p>Po spustení aplikácie otvor priečinok s miestopismi cez <strong>Ctrl+O</strong> alebo tlačidlo <em>Otvoriť priečinok</em>. Aplikácia si pamätá poslednú použitú cestu.</p>
-      <p>Medzi obrázkami sa pohybuješ šípkami <strong>◀ ▶</strong> v navigačnom paneli. Aktuálny súbor je vždy zobrazený v záhlaví okna.</p>
-      <div class="tip green"><strong>Zoom:</strong> Kolieskom myši priblíž/oddiaľ. <strong>Medzera</strong> vráti zobrazenie na celý obrázok.</div>
-      <div class="tip"><strong>Posúvanie:</strong> V móde Mouse (M) ťahaj obrázok ľavým tlačidlom. Pri aktívnom nástroji drž stredné tlačidlo.</div>
+
+      <p>Po spustení otvor priečinok s miestopismi cez <strong>Ctrl+O</strong> alebo tlačidlo Otvoriť priečinok. Aplikácia si pamätá poslednú použitú cestu.</p>
+      <p>Aktuálny súbor je zobrazený v záhlaví okna. Neuložené zmeny sú signalizované hviezdičkou <strong>*</strong> v záhlaví.</p>
+
+      <div class="tip green"><strong>Zoom:</strong> Koliesko myši priblíž/oddiaľ. <kbd>Medzerník</kbd> vráti zobrazenie na celý obrázok.</div>
+      <div class="tip"><strong>Posúvanie:</strong> V móde Mouse <kbd>M</kbd> ťahaj obrázok ľavým tlačidlom.</div>
+      <div class="tip warn"><strong>Neuložené zmeny:</strong> Pri prepnutí obrázka aplikácia upozorní — môžeš uložiť, zahodiť alebo zrušiť.</div>
+
+      <h3>Status bar</h3>
+      <div class="statusbar-demo">
+        <span>Nástroj: PENCIL</span>
+        <span>Zoom: 142%</span>
+        <span>X: 523  Y: 318</span>
+        <span>1240 × 880 px</span>
+        <span class="dim">C:\miestopisy\J16-500.jpg</span>
+      </div>
     </section>
 
-    <!-- NÁSTROJE -->
+    <!-- 03 NÁSTROJE -->
     <section id="nastroje">
       <h2><span class="section-num">03</span> Kresliace nástroje</h2>
+
       <div class="tool-grid">
 
         <div class="tool-card">
@@ -534,7 +553,7 @@
             <span class="tool-name">Mouse</span>
             <span class="tool-key">M / Esc</span>
           </div>
-          <p>Základný navigačný mód. Posúvanie a zoom bez kreslenia.</p>
+          <p>Navigačný mód — posúvanie a zoom bez kreslenia.</p>
         </div>
 
         <div class="tool-card">
@@ -546,7 +565,7 @@
           <p>Kreslenie voľnou rukou čiernou farbou.</p>
           <ul class="tool-steps">
             <li>Drž ľavé tlačidlo a ťahaj</li>
-            <li>Veľkosť stopy nastav sliderom Brush</li>
+            <li>Veľkosť stopy — slider Brush</li>
           </ul>
         </div>
 
@@ -556,10 +575,10 @@
             <span class="tool-name">Guma</span>
             <span class="tool-key">E</span>
           </div>
-          <p>Maže bielou farbou — vhodné pre čiernobiele miestopisy.</p>
+          <p>Maže bielou — vhodné pre čiernobiele miestopisy.</p>
           <ul class="tool-steps">
             <li>Drž ľavé tlačidlo a ťahaj</li>
-            <li>Veľkosť gumy nastav sliderom Brush</li>
+            <li>Veľkosť gumy — slider Brush</li>
           </ul>
         </div>
 
@@ -574,7 +593,7 @@
             <li>1. klik = prvý bod</li>
             <li>2. klik = druhý bod + automatická finalizácia</li>
             <li>Pravý klik = zmaž posledný bod</li>
-            <li>Body sú presúvateľné pred finalizáciou</li>
+            <li>Body presúvaj pred finalizáciou</li>
             <li>Po finalizácii nástroj zostane aktívny</li>
           </ul>
         </div>
@@ -589,7 +608,7 @@
           <ul class="tool-steps">
             <li>Ľavý klik = pridaj bod</li>
             <li>Pravý klik = zmaž posledný bod</li>
-            <li>Body sú presúvateľné pred Enter</li>
+            <li>Body presúvaj pred Enter</li>
             <li>Enter = finalizuj</li>
             <li>Esc = zruš</li>
           </ul>
@@ -601,11 +620,11 @@
             <span class="tool-name">Polyline Dashed</span>
             <span class="tool-key">D</span>
           </div>
-          <p>Prerušovaná lomená čiara. Panel umožňuje nastaviť dĺžku čiarky a medzery.</p>
+          <p>Prerušovaná lomená čiara s nastaviteľným vzorcom.</p>
           <ul class="tool-steps">
             <li>Rovnaký postup ako Polyline</li>
             <li>Slider Dĺžka čiary = dĺžka segmentu</li>
-            <li>Slider Dĺžka medzery = medzera medzi segmentmi</li>
+            <li>Slider Dĺžka medzery = medzera</li>
           </ul>
         </div>
 
@@ -619,7 +638,7 @@
           <ul class="tool-steps">
             <li>Ľavý klik = pridaj bod</li>
             <li>Pravý klik = zmaž posledný bod</li>
-            <li>Body presúvaj pre úpravu tvaru krivky</li>
+            <li>Body presúvaj pre úpravu tvaru</li>
             <li>Enter = finalizuj</li>
             <li>Esc = zruš</li>
           </ul>
@@ -634,21 +653,22 @@
           <p>Vkladanie a editovanie textových polí.</p>
           <ul class="tool-steps">
             <li>Klik na prázdne miesto = nové textové pole</li>
-            <li>Klik dovnútra poľa = editovanie textu</li>
-            <li>Klik na hranu poľa = výber ako objekt</li>
-            <li>Klik mimo = uzavri aktívne pole</li>
+            <li>Klik dovnútra = editovanie textu</li>
+            <li>Klik na hranu (±8px) = výber ako objekt</li>
+            <li>Klik mimo = finalizuj aktívne pole</li>
             <li>Shift+ťah = rotácia</li>
-            <li>Delete (po kliku na hranu) = zmaž</li>
+            <li>Delete (po výbere hrany) = zmaž</li>
           </ul>
         </div>
 
       </div>
     </section>
 
-    <!-- SELECT -->
+    <!-- 04 SELECT -->
     <section id="select">
-      <h2><span class="section-num">04</span> Výber a kopírovanie <span class="tag new">nové</span></h2>
-      <p>Nástroj výberu (<strong>S</strong>) má štyri režimy prepínateľné pravým kliknutím na tlačidlo.</p>
+      <h2><span class="section-num">04</span> Výber a kopírovanie</h2>
+
+      <p>Nástroj výberu (<strong>S</strong>) má štyri režimy. Prepínaj ich <strong>pravým kliknutím</strong> na tlačidlo — posledný použitý režim sa pamätá.</p>
 
       <div class="tool-grid">
 
@@ -656,11 +676,12 @@
           <div class="tool-header">
             <div class="tool-icon">🪄</div>
             <span class="tool-name">Magic Wand</span>
+            <span class="tag new">nové</span>
           </div>
-          <p>Automatický výber podľa farby — ideálne pre biele plochy v miestopisoch.</p>
+          <p>Automatický výber podľa farby. Ideálne pre biele plochy ohraničené čiarami.</p>
           <ul class="tool-steps">
-            <li>Klik = vyber súvislú plochu a skopíruj</li>
-            <li>Shift+klik = pridaj ďalšiu oblasť do výberu</li>
+            <li>Klik = vyber oblasť a finalizuj kópiu</li>
+            <li>Shift+klik = pridaj oblasť do výberu</li>
             <li>Enter = finalizuj akumulovaný výber</li>
             <li>Esc = zruš</li>
           </ul>
@@ -668,13 +689,13 @@
 
         <div class="tool-card">
           <div class="tool-header">
-            <div class="tool-icon">🔄</div>
+            <div class="tool-icon">〰</div>
             <span class="tool-name">Laso</span>
           </div>
-          <p>Voľný výber ťahom myši.</p>
+          <p>Voľný výber ťahom myši — rýchly pre organické tvary.</p>
           <ul class="tool-steps">
             <li>Drž ľavé tlačidlo a obkresli oblasť</li>
-            <li>Pusti = automaticky uzavrie a skopíruje</li>
+            <li>Pusti = automaticky finalizuj kópiu</li>
           </ul>
         </div>
 
@@ -683,11 +704,11 @@
             <div class="tool-icon">⬡</div>
             <span class="tool-name">Polygonálne laso</span>
           </div>
-          <p>Presný výber klikáním bodov.</p>
+          <p>Presný výber klikáním bodov — najlepší pre technické tvary.</p>
           <ul class="tool-steps">
             <li>Ľavý klik = pridaj bod polygónu</li>
             <li>Pravý klik = zmaž posledný bod</li>
-            <li>Enter alebo dvojklik = uzavri a skopíruj</li>
+            <li>Enter alebo dvojklik = finalizuj kópiu</li>
             <li>Esc = zruš</li>
           </ul>
         </div>
@@ -700,7 +721,7 @@
           <p>Rýchly obdĺžnikový výber ťahom.</p>
           <ul class="tool-steps">
             <li>Drž ľavé tlačidlo a ťahaj</li>
-            <li>Pusti = skopíruje oblasť</li>
+            <li>Pusti = finalizuj kópiu</li>
           </ul>
         </div>
 
@@ -710,79 +731,82 @@
       <div class="tip">
         <strong>Presúvanie:</strong> Ťahaj objekt ľavým tlačidlom.<br>
         <strong>Rotácia:</strong> Drž <kbd>Shift</kbd> a ťahaj.<br>
-        <strong>Zmazanie:</strong> Klikni na objekt (modrý okraj = vybraný) a stlač <kbd>Delete</kbd>.
+        <strong>Zmazanie:</strong> Klikni na objekt a stlač <kbd>Delete</kbd>.<br>
+        <strong>Vrstvenie:</strong> Použij tlačidlá Preniesť dopredu / Poslať dozadu v toolbare.
       </div>
     </section>
 
-    <!-- YOLO -->
+    <!-- 05 YOLO -->
     <section id="yolo">
       <h2><span class="section-num">05</span> YOLO detekcia šípok</h2>
-      <p>Automatická detekcia šípok a textu "foto" pomocou vlastného YOLOv8 modelu.</p>
 
-      <div class="yolo-flow">
-        <div class="yolo-step">
+      <p>Automatická detekcia šípok a textu "foto" pomocou vlastného YOLOv8 modelu. Pri prvom spustení sa model načítava — aplikácia zobrazí loading indikátor v záhlaví.</p>
+
+      <div class="flow">
+        <div class="flow-step">
           <div class="step-num">KROK 1</div>
-          <div class="step-label">Otvor obrázok</div>
-          <div class="step-desc">Načítaj priečinok</div>
+          <div class="step-label">Otvor priečinok</div>
+          <div class="step-desc">Ctrl+O</div>
         </div>
-        <div class="yolo-arrow">→</div>
-        <div class="yolo-step">
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
           <div class="step-num">KROK 2</div>
           <div class="step-label">Zapni YOLO</div>
           <div class="step-desc">Tlačidlo v toolbare</div>
         </div>
-        <div class="yolo-arrow">→</div>
-        <div class="yolo-step">
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
           <div class="step-num">KROK 3</div>
           <div class="step-label">Červené boxy</div>
           <div class="step-desc">Detekované objekty</div>
         </div>
-        <div class="yolo-arrow">→</div>
-        <div class="yolo-step">
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
           <div class="step-num">KROK 4</div>
           <div class="step-label">Klikni na box</div>
           <div class="step-desc">Zmaže šípku/text</div>
         </div>
       </div>
 
-      <div class="tip warn"><strong>Poznámka:</strong> YOLO sa automaticky spustí pri každom načítaní nového obrázka keď je zapnutý. Koeficient rozšírenia boxu pre "foto" je nastaviteľný v Nastaveniach.</div>
+      <div class="tip warn"><strong>Poznámka:</strong> YOLO sa automaticky spustí pri každom novom obrázku keď je zapnutý. Koeficient rozšírenia boxu pre "foto" a minimálna confidence sú nastaviteľné v Nastaveniach → YOLO.</div>
+      <div class="tip"><strong>Undo:</strong> Mazanie YOLO boxov je zahrnuté v undo stacku — <kbd>Ctrl+Z</kbd> vráti zmenu späť.</div>
     </section>
 
-    <!-- TEXT -->
+    <!-- 06 TEXT -->
     <section id="text">
-      <h2><span class="section-num">06</span> Textový nástroj — podrobne</h2>
-      <p>Panel s nastaveniami písma sa zobrazí automaticky po aktivácii nástroja <strong>T</strong>.</p>
-      <table class="settings-table" style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+      <h2><span class="section-num">06</span> Textový nástroj</h2>
+
+      <p>Panel s nastaveniami písma sa zobrazí automaticky po aktivácii nástroja <strong>T</strong>. Je plávajúci a presúvateľný ťahom.</p>
+
+      <table class="data-table">
         <tr><th>Akcia</th><th>Spôsob</th></tr>
         <tr><td>Nový textbox</td><td>Klik na prázdne miesto (ľavé tlačidlo)</td></tr>
-        <tr><td>Editovanie</td><td>Klik dovnútra existujúceho textboxu</td></tr>
+        <tr><td>Editovanie textu</td><td>Klik dovnútra existujúceho textboxu</td></tr>
         <tr><td>Výber ako objekt</td><td>Klik na hranu textboxu (±8px od okraja)</td></tr>
-        <tr><td>Uzavretie</td><td>Klik mimo textboxu</td></tr>
+        <tr><td>Finalizácia</td><td>Klik mimo textboxu</td></tr>
         <tr><td>Rotácia</td><td>Shift + ťah myšou</td></tr>
         <tr><td>Presúvanie</td><td>Ťah myšou (kdekoľvek okrem hrany)</td></tr>
-        <tr><td>Zmazanie</td><td>Klikni na hranu → Delete</td></tr>
-        <tr><td>Zmena písma/veľkosti</td><td>Panel Veľkosť / Font nad plátnom</td></tr>
+        <tr><td>Zmazanie</td><td>Klik na hranu → výber → Delete</td></tr>
+        <tr><td>Zmena písma / veľkosti</td><td>Panel nad plátnom</td></tr>
       </table>
     </section>
 
-
-    <!-- VRSTVY -->
+    <!-- 07 VRSTVY -->
     <section id="vrstvy">
-      <h2><span class="section-num">07</span> Vrstvy objektov <span class="tag new">nové</span></h2>
-      <p>Každý nakreslený objekt (čiara, textbox, skopírovaný útvar) má svoju vrstvu — číslo určuje poradie vykresľovania. Vyšší číslo = objekt je <strong>vpredu</strong>, nižší = <strong>vzadu</strong>.</p>
+      <h2><span class="section-num">07</span> Vrstvy objektov</h2>
 
-      <h3>Tlačidlá v toolbare</h3>
+      <p>Každý objekt má vrstvu — číslo určuje poradie vykresľovania. Vyššie číslo = objekt je <strong>vpredu</strong>.</p>
+
       <div class="tool-grid">
         <div class="tool-card">
           <div class="tool-header">
             <div class="tool-icon">⬆</div>
             <span class="tool-name">Preniesť dopredu</span>
           </div>
-          <p>Posunie vybraný objekt o jednu vrstvu vyššie — zobrazí sa nad ostatnými objektmi.</p>
           <ul class="tool-steps">
             <li>Klikni na objekt (zvýrazní sa modrým okrajom)</li>
-            <li>Stlač tlačidlo Preniesť dopredu</li>
-            <li>Nad objektom sa na 1.5 sekundy zobrazí aktuálne číslo vrstvy</li>
+            <li>Stlač tlačidlo v toolbare</li>
+            <li>Nad objektom sa 1.5s zobrazí číslo vrstvy</li>
           </ul>
         </div>
         <div class="tool-card">
@@ -790,33 +814,46 @@
             <div class="tool-icon">⬇</div>
             <span class="tool-name">Poslať dozadu</span>
           </div>
-          <p>Posunie vybraný objekt o jednu vrstvu nižšie — zobrazí sa za ostatnými objektmi.</p>
           <ul class="tool-steps">
             <li>Klikni na objekt (zvýrazní sa modrým okrajom)</li>
-            <li>Stlač tlačidlo Poslať dozadu</li>
-            <li>Nad objektom sa na 1.5 sekundy zobrazí aktuálne číslo vrstvy</li>
+            <li>Stlač tlačidlo v toolbare</li>
+            <li>Nad objektom sa 1.5s zobrazí číslo vrstvy</li>
           </ul>
         </div>
       </div>
 
       <h3>Predvolené vrstvy</h3>
-      <table class="settings-table" style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+      <table class="data-table">
         <tr><th>Vrstva</th><th>Objekt</th></tr>
-        <tr><td>-1</td><td>Originálny obrázok (pozadie)</td></tr>
+        <tr><td>−1</td><td>Originálny obrázok (pozadie)</td></tr>
         <tr><td>0</td><td>Biely patch po zmazaní YOLO boxu</td></tr>
-        <tr><td>1</td><td>Nakreslené čiary (ceruzka, line, polyline...)</td></tr>
-        <tr><td>1</td><td>Textboxy</td></tr>
-        <tr><td>1</td><td>Skopírované objekty (Select tool)</td></tr>
+        <tr><td>1</td><td>Nakreslené čiary, textboxy, skopírované objekty</td></tr>
         <tr><td>50</td><td>YOLO detekčné boxy</td></tr>
         <tr><td>100</td><td>Bezier body (pri kreslení kriviek)</td></tr>
       </table>
 
-      <div class="tip"><strong>Príklad:</strong> Textbox zakrýva čiaru — klikni na čiaru, stlač Preniesť dopredu až kým nebude nad textboxom. Číslo vrstvy sa zobrazí pri každom kliknutí.</div>
+      <div class="tip"><strong>Príklad:</strong> Textbox zakrýva čiaru — klikni na čiaru, stlač Preniesť dopredu až kým nebude nad textboxom.</div>
     </section>
 
-    <!-- SKRATKY -->
+    <!-- 08 MINIATÚRY -->
+    <section id="thumbnails">
+      <h2><span class="section-num">08</span> Panel miniatúr <span class="tag new">nové</span></h2>
+
+      <p>Bočný panel zobrazuje náhľady všetkých obrázkov v otvorenom priečinku. Miniatúry sa načítavajú na pozadí — UI ostáva responzívne aj pri 50+ obrázkoch.</p>
+
+      <div class="tip green">
+        <strong>Hover náhľad:</strong> Pohyb myši nad miniatúrou zobrazí väčší náhľad vedľa kurzora.<br>
+        <strong>Klik:</strong> Okamžité prepnutie na daný obrázok (s potvrdením ak máš neuložené zmeny).<br>
+        <strong>Veľkosť miniatúr:</strong> Nastaviteľná v Nastaveniach → Kreslenie.
+      </div>
+
+      <div class="tip"><strong>Panely sú dokovateľné</strong> — ťahom ich presuň kamkoľvek alebo ich vlož do seba. Pravý klik na toolbar = zobraziť/skryť ľubovoľný panel.</div>
+    </section>
+
+    <!-- 09 SKRATKY -->
     <section id="skratky">
-      <h2><span class="section-num">08</span> Klávesové skratky</h2>
+      <h2><span class="section-num">09</span> Klávesové skratky</h2>
+
       <div class="shortcuts-grid">
 
         <div class="shortcut-group">
@@ -839,30 +876,66 @@
           <div class="shortcut-row"><span class="desc">Uložiť obrázok</span><kbd>Ctrl+S</kbd></div>
           <div class="shortcut-row"><span class="desc">Späť (Undo)</span><kbd>Ctrl+Z</kbd></div>
           <div class="shortcut-row"><span class="desc">Znova (Redo)</span><kbd>Ctrl+Y</kbd></div>
-          <div class="shortcut-row"><span class="desc">Zmaž vybrané objekty</span><kbd>Delete</kbd></div>
-          <div class="shortcut-row"><span class="desc">Prispôsob zobrazenie</span><kbd>Medzera</kbd></div>
-          <div class="shortcut-row"><span class="desc">Zoom in/out</span><kbd>Koliesko</kbd></div>
+          <div class="shortcut-row"><span class="desc">Zmaž vybraný objekt</span><kbd>Delete</kbd></div>
+          <div class="shortcut-row"><span class="desc">Prispôsob zobrazenie</span><kbd>Medzerník</kbd></div>
+          <div class="shortcut-row"><span class="desc">Zoom in / out</span><kbd>Koliesko</kbd></div>
+          <div class="shortcut-row"><span class="desc">Predchádzajúci obrázok</span><kbd>←</kbd></div>
+          <div class="shortcut-row"><span class="desc">Nasledujúci obrázok</span><kbd>→</kbd></div>
           <div class="shortcut-row"><span class="desc">Finalizuj nástroj</span><kbd>Enter</kbd></div>
-          <div class="shortcut-row"><span class="desc">Rotácia objektu</span><kbd>Shift</kbd> + ťah</div>
+        </div>
+
+        <div class="shortcut-group">
+          <div class="group-title">Počas kreslenia</div>
+          <div class="shortcut-row"><span class="desc">Rotácia objektu / textu</span><kbd>Shift</kbd> + ťah</div>
           <div class="shortcut-row"><span class="desc">Magic Wand multiselect</span><kbd>Shift</kbd> + klik</div>
+          <div class="shortcut-row"><span class="desc">Zmaž posledný bod</span>Pravý klik</div>
+          <div class="shortcut-row"><span class="desc">Zruš kreslenie</span><kbd>Esc</kbd></div>
         </div>
 
       </div>
     </section>
 
-    <!-- NASTAVENIA -->
+    <!-- 10 NASTAVENIA -->
     <section id="nastavenia">
-      <h2><span class="section-num">09</span> Nastavenia</h2>
-      <table class="settings-table" style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+      <h2><span class="section-num">10</span> Nastavenia</h2>
+
+      <p>Rozdelené do štyroch záložiek. Ukladajú sa automaticky pri každej zmene.</p>
+
+      <h3>💾 Ukladanie</h3>
+      <table class="data-table">
         <tr><th>Nastavenie</th><th>Popis</th><th>Predvolené</th></tr>
-        <tr><td>Ukladanie</td><td>Prepísať originál / uložiť do podpriečinka / vlastná cesta</td><td>Podpriečinok</td></tr>
-        <tr><td>Formát ukladania</td><td>JPG (menší súbor, mierna strata kvality) alebo PNG (bezstratový)</td><td>JPG</td></tr>
-        <tr><td>Antialiasing</td><td>Vyhladzovanie hrán pri kreslení</td><td>Zapnuté</td></tr>
-        <tr><td>Veľkosť bodov kriviek</td><td>Veľkosť presúvateľných Bezier bodov (3–20px)</td><td>5px</td></tr>
-        <tr><td>Koeficient YOLO foto</td><td>Rozšírenie detekčného boxu pre text "foto" (1.0–5.0)</td><td>2.4</td></tr>
+        <tr><td>Cieľ</td><td>Prepísať originál / podpriečinok / vlastná cesta</td><td>Podpriečinok</td></tr>
+        <tr><td>Formát</td><td>JPG (menší, mierna strata) alebo PNG (bezstratový)</td><td>JPG</td></tr>
+        <tr><td>Kvalita JPG</td><td>75–100 — vyššia = lepšia kvalita, väčší súbor</td><td>100</td></tr>
       </table>
-      <div class="tip green"><strong>Nastavenia sa pamätajú</strong> — všetky zmeny sa automaticky uložia a obnovia pri ďalšom spustení programu.</div>
-      <div class="tip warn"><strong>PNG vs JPG:</strong> Pre čiernobiele miestopisy odporúčame PNG — bezstratová kompresia a pri opakovanom ukladaní nedochádza k degradácii kvality.</div>
+
+      <h3>✏️ Kreslenie</h3>
+      <table class="data-table">
+        <tr><th>Nastavenie</th><th>Popis</th><th>Predvolené</th></tr>
+        <tr><td>Antialiasing</td><td>Vyhladzovanie hrán pri kreslení</td><td>Zapnuté</td></tr>
+        <tr><td>Veľkosť bodov</td><td>Veľkosť Bezier bodov kriviek (1–20px)</td><td>3px</td></tr>
+        <tr><td>Farba pozadia</td><td>Farba plochy okolo obrázka</td><td>Tmavá</td></tr>
+        <tr><td>Veľkosť miniatúr</td><td>Veľkosť náhľadov v bočnom paneli (60–200px)</td><td>80px</td></tr>
+      </table>
+
+      <h3>🎯 YOLO</h3>
+      <table class="data-table">
+        <tr><th>Nastavenie</th><th>Popis</th><th>Predvolené</th></tr>
+        <tr><td>Koeficient "foto"</td><td>Rozšírenie boxu pre text "foto" doprava (1.0–5.0)</td><td>2.4</td></tr>
+        <tr><td>Confidence</td><td>Minimálna istota detekcie — nižšia = viac detekcií</td><td>0.25</td></tr>
+      </table>
+
+      <h3>🪄 Magic Wand</h3>
+      <table class="data-table">
+        <tr><th>Nastavenie</th><th>Popis</th><th>Predvolené</th></tr>
+        <tr><td>Animácia</td><td>Pulzujúci overlay alebo behajúce mravce</td><td>Pulzujúci</td></tr>
+        <tr><td>Farba overlayu</td><td>Farba zvýraznenia výberu</td><td>Modrá</td></tr>
+        <tr><td>Hrúbka okraja</td><td>Hrúbka zvýraznenia výberu (1–20px)</td><td>1px</td></tr>
+        <tr><td>Tolerancia</td><td>Podobnosť farby pre flood fill (0–100)</td><td>10</td></tr>
+      </table>
+
+      <div class="tip green"><strong>Nastavenia sa pamätajú</strong> — uložia sa automaticky a obnovia pri ďalšom spustení.</div>
+      <div class="tip warn"><strong>PNG vs JPG:</strong> Pre čiernobiele miestopisy odporúčame PNG — pri opakovanom ukladaní nedochádza k strate kvality.</div>
     </section>
 
   </div>

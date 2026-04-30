@@ -30,6 +30,8 @@ DEFAULTS: dict = {
     "wand_border_size": 1,           # hrúbka okraja v pixeloch
     "wand_tolerance":   10,          # flood fill tolerancia
     "select_mode": "MAGIC_WAND",   # "LASSO" | "POLYGON" | "RECT" | "MAGIC_WAND"
+    # Picture thumbnails
+    "thumb_size": 80,
 }
 
 
@@ -186,6 +188,19 @@ class SettingsDialog(QDialog):
         bezier_box.setLayout(bezier_lay)
         lay.addWidget(bezier_box)
 
+        # Miniatúry
+        thumb_box = QGroupBox("Miniatúry obrázkov v paneli")
+        thumb_lay = QFormLayout()
+
+        self._thumb_size = QSpinBox()
+        self._thumb_size.setRange(60, 200)
+        self._thumb_size.setValue(self._s.get("thumb_size", 80))
+        self._thumb_size.setSuffix(" px")
+        self._thumb_size.setToolTip("Veľkosť miniatúr v paneli obrázkov")
+        thumb_lay.addRow("Veľkosť miniatúr:", self._thumb_size)
+
+        thumb_box.setLayout(thumb_lay)
+        lay.addWidget(thumb_box)
         # Zobrazenie
         display_box = QGroupBox("Zobrazenie")
         display_lay = QFormLayout()
@@ -390,6 +405,7 @@ class SettingsDialog(QDialog):
             # Kreslenie
             "antialiasing":     self._aa_cb.isChecked(),
             "bezier_radius":    self._bezier_size.value(),
+            "thumb_size":       self._thumb_size.value(),
             "bg_color":         self._bg_color,
 
             # YOLO
