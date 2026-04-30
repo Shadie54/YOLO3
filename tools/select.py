@@ -303,9 +303,11 @@ class SelectTool(BaseTool):
         if not (0 <= x < w and 0 <= y < h):
             return
 
-        # Flood fill novej oblasti
+        # Tolerancia z nastavení
+        settings = getattr(tm.view.window(), "_settings", {})
+        tolerance = settings.get("wand_tolerance", 10)  # ← z nastavení
+
         mask = np.zeros((h + 2, w + 2), dtype=np.uint8)
-        tolerance = tm.wand_tolerance if hasattr(tm, "wand_tolerance") else 10
         flags = (
                 cv2.FLOODFILL_MASK_ONLY |
                 cv2.FLOODFILL_FIXED_RANGE |
@@ -317,7 +319,6 @@ class SelectTool(BaseTool):
                       flags=flags)
         mask = mask[1:-1, 1:-1]
 
-        # Shift = pridaj do existujúcej masky, inak začni novú
         from PyQt6.QtWidgets import QApplication
         shift_held = QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
 
@@ -326,10 +327,8 @@ class SelectTool(BaseTool):
         else:
             self._wand_mask = mask
 
-        # Zobraz preview overlay akumulovanej oblasti
         self._show_wand_overlay(tm, self._wand_mask, w, h)
 
-        # Shift+klik len pridáva — finalizuj až bez Shiftu alebo Enterom
         if not shift_held:
             self._finalize_wand(tm, bgr, self._wand_mask, w, h)
             self._wand_mask = None
@@ -369,11 +368,17 @@ class SelectTool(BaseTool):
 
     def _update_overlay(self, tm: "ToolManager", points: list[QPointF], attr: str):
         old = getattr(self, attr, None)
-        if old and old.scene():
-            tm.view.scene.removeItem(old)
-        if len(points) < 2:
+        if old is not None:
+            try:
+                if old.scene():
+                    tm.view.scene.removeItem(old)
+            except RuntimeError:
+                pass
             setattr(self, attr, None)
+
+        if len(points) < 2:
             return
+
         item = QGraphicsPolygonItem(QPolygonF(points))
         item.setPen(self._PEN)
         item.setBrush(self._BRUSH)
@@ -383,23 +388,92 @@ class SelectTool(BaseTool):
 
     def _show_wand_overlay(self, tm, mask, w, h):
         import numpy as np
-        from PyQt6.QtGui import QImage, QPixmap
+        import cv2
+        from PyQt6.QtGui import QImage, QPixmap, QColor
         from PyQt6.QtWidgets import QGraphicsPixmapItem
+        from PyQt6.QtCore import QTimer
 
-        # Vytvor RGBA obrázok — modrá s alpha 80 kde je maska
-        overlay = np.zeros((h, w, 4), dtype=np.uint8)
-        overlay[mask > 0] = [0, 120, 215, 80]  # RGBA — modrá polopriesvitná
+        self._clear_wand_overlays(tm)
+        if not np.any(mask):
+            return
 
-        q_img = QImage(bytes(overlay.data), w, h, w * 4,
-                       QImage.Format.Format_ARGB32).copy()
+        settings = getattr(tm.view.window(), "_settings", {})
+        animation = settings.get("wand_animation", "pulse")
+        hex_color = settings.get("wand_color", "#0078d4")
+        kernel_size = settings.get("wand_border_size", 4)
+        c = QColor(hex_color)
+        r, g, b = c.red(), c.green(), c.blue()
 
-        # Zmaž starý overlay ak existuje
-        if hasattr(self, "_wand_overlay") and self._wand_overlay and self._wand_overlay.scene():
-            tm.view.scene.removeItem(self._wand_overlay)
+        kernel = cv2.getStructuringElement(
+            cv2.MORPH_RECT, (kernel_size * 2 + 1, kernel_size * 2 + 1)
+        )
+        dilated = cv2.dilate(mask.astype(np.uint8), kernel)
+        border = cv2.bitwise_and(dilated, cv2.bitwise_not(mask.astype(np.uint8)))
 
-        self._wand_overlay = QGraphicsPixmapItem(QPixmap.fromImage(q_img))
-        self._wand_overlay.setZValue(2000)
-        tm.view.scene.addItem(self._wand_overlay)
+        item = QGraphicsPixmapItem()
+        item.setZValue(2000)
+        tm.view.scene.addItem(item)
+        self._wand_overlays = [item]
+        self._wand_anim_step = 0
+
+        def _make_frame(alpha: int) -> QPixmap:
+            overlay = np.zeros((h, w, 4), dtype=np.uint8)
+            overlay[border > 0] = [r, g, b, alpha]  # ← používa r,g,b z nastavení
+            qi = QImage(bytes(overlay.data), w, h, w * 4,
+                        QImage.Format.Format_RGBA8888).copy()
+            return QPixmap.fromImage(qi)
+
+        item.setPixmap(_make_frame(220))
+
+        if animation == "pulse":
+            def _march():
+                if not self._wand_overlays:
+                    return
+                try:
+                    self._wand_anim_step = (self._wand_anim_step + 1) % 20
+                    alpha = int(150 + 105 * abs(self._wand_anim_step - 10) / 10)
+                    item.setPixmap(_make_frame(alpha))
+                except RuntimeError:
+                    self._stop_wand_timer()
+
+        else:  # ants
+            def _march():
+                if not self._wand_overlays:
+                    return
+                try:
+                    self._wand_anim_step = (self._wand_anim_step + 1) % 8
+                    overlay = np.zeros((h, w, 4), dtype=np.uint8)
+                    border_coords = np.argwhere(border > 0)
+                    for y_coord, x_coord in border_coords:
+                        if ((x_coord + y_coord + self._wand_anim_step * 2) % 8) < 4:
+                            overlay[y_coord, x_coord] = [r, g, b, 230]
+                        else:
+                            overlay[y_coord, x_coord] = [255, 255, 255, 180]
+                    qi = QImage(bytes(overlay.data), w, h, w * 4,
+                                QImage.Format.Format_RGBA8888).copy()
+                    item.setPixmap(QPixmap.fromImage(qi))
+                except RuntimeError:
+                    self._stop_wand_timer()
+
+        self._wand_timer = QTimer()
+        self._wand_timer.setInterval(80)
+        self._wand_timer.timeout.connect(_march)
+        self._wand_timer.start()
+
+    def _stop_wand_timer(self):
+        if hasattr(self, "_wand_timer") and self._wand_timer:
+            self._wand_timer.stop()
+            self._wand_timer = None
+
+    def _clear_wand_overlays(self, tm):
+        self._stop_wand_timer()
+        for item in getattr(self, "_wand_overlays", []):
+            try:
+                if item.scene():
+                    tm.view.scene.removeItem(item)
+            except RuntimeError:
+                pass
+        self._wand_overlays = []
 
     # =====================
     # FINALIZÁCIA
@@ -448,10 +522,15 @@ class SelectTool(BaseTool):
     def _cleanup_overlays(self, tm: "ToolManager"):
         for attr in ("_rect_item", "_lasso_item", "_poly_item"):
             item = getattr(self, attr, None)
-            if item and item.scene():
-                tm.view.scene.removeItem(item)
-            setattr(self, attr, None)
+            if item is not None:
+                try:
+                    if item.scene():
+                        tm.view.scene.removeItem(item)
+                except RuntimeError:
+                    pass
+                setattr(self, attr, None)
         self._rect_origin = None
+        self._clear_wand_overlays(tm)
 
     def _cancel_all(self, tm):
         self._cleanup_overlays(tm)
@@ -463,3 +542,7 @@ class SelectTool(BaseTool):
         self._lasso_points = []
         self._lasso_drawing = False
         self._poly_points = []
+        #Zmaž overlay migic wandu
+        self._clear_wand_overlays(tm)
+        self._wand_mask = None
+        self._wand_bounds = None

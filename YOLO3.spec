@@ -1,6 +1,3 @@
-# YOLO3.spec
-# Spustenie: pyinstaller YOLO3.spec
-
 import sys
 from pathlib import Path
 
@@ -11,12 +8,10 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=[],
     datas=[
-        # Ikonky a assets
+        # assets
         (str(ROOT / 'assets'), 'assets'),
-        # YOLO model
+        # modely
         (str(ROOT / 'models'), 'models'),
-        # ultralytics konfigurácia (potrebná za behu)
-        (str(ROOT / '.venv' / 'Lib' / 'site-packages' / 'ultralytics'), 'ultralytics'),
     ],
     hiddenimports=[
         'ultralytics',
@@ -45,7 +40,6 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        # Vynechaj čo nepotrebujeme — zmenší výsledok
         'matplotlib',
         'notebook',
         'ipython',
@@ -63,14 +57,17 @@ exe = EXE(
     pyz,
     a.scripts,
     [],
-    exclude_binaries=True,      # onedir
-    name='YOLO3',
+    exclude_binaries=True,
+    name='YoloCAT3',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,                   # kompresia — zmenší výsledok
-    console=False,              # bez čierneho okna
+    upx=True,
+    console=False,
     icon=str(ROOT / 'assets' / 'icons' / 'yolocat.ico'),
+
+    # 🧾 VERSION INFO
+    version=str(ROOT / 'version.txt'),
 )
 
 coll = COLLECT(
@@ -80,5 +77,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='YOLO3',               # názov výstupného priečinka v dist/
+    name='YoloCAT3',
 )

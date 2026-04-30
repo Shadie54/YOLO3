@@ -222,10 +222,16 @@ class TextTool(BaseTool):
     def mouseRelease(self, tm: "ToolManager", event):
         pass
 
-    def on_deactivate(self, tm: "ToolManager"):
-        # Stratí focus — TextItem uloží pozíciu
-        if self.active_item and self.active_item.scene():
-            self.active_item.clearFocus()
+    def on_deactivate(self, tm):
+        if self.active_item:
+            try:
+                if self.active_item.scene():
+                    self.active_item.clearFocus()
+                    self.active_item.setTextInteractionFlags(
+                        Qt.TextInteractionFlag.NoTextInteraction
+                    )
+            except RuntimeError:
+                pass
         self.active_item = None
 
     # ---------- FONT PANEL ----------

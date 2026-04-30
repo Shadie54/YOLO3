@@ -44,7 +44,7 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(_icon(self._icon_dir / "yolocat.ico"))
 
         # ---- Stav ----
-        self._settings: dict = dict(SETTINGS_DEFAULTS)
+        self._load_settings()
         self._image_list: list[Path] = []
         self._current_idx: int = 0
         self._yolo_auto: bool = False
@@ -62,6 +62,9 @@ class MainWindow(QMainWindow):
             log_callback=self._log,
         )
         self.view.tool_manager = self._tm
+        self.view.scene.setBackgroundBrush(
+            QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
+        )
 
         # ---- UI ----
         self._init_log_panel()
@@ -373,24 +376,22 @@ class MainWindow(QMainWindow):
     # VRSTVY
     # =========================================================
     def _show_layer_feedback(self, item):
-        from PyQt6.QtWidgets import QGraphicsSimpleTextItem
-        from PyQt6.QtGui import QFont
+        from PyQt6.QtWidgets import QGraphicsSimpleTextItem, QGraphicsRectItem
+        from PyQt6.QtGui import QFont, QBrush, QColor, QPen
+        from PyQt6.QtCore import QTimer, QRectF
+        from PyQt6.QtCore import Qt
 
-        # Zmaž starý feedback ak existuje
-        if hasattr(self, "_layer_label") and self._layer_label and self._layer_label.scene():
-            self.view.scene.removeItem(self._layer_label)
+        # Zmaž VŠETKY staré labely — nie len posledný
+        self._hide_layer_feedback()
 
         label = QGraphicsSimpleTextItem(f"  vrstva {int(item.zValue())}  ")
         label.setFont(QFont("Arial", 9))
-        label.setBrush(QColor(255, 255, 255))
+        label.setBrush(QBrush(QColor(255, 255, 255)))
 
-        # Čierny podklad
-        from PyQt6.QtWidgets import QGraphicsRectItem
         bg = QGraphicsRectItem(label.boundingRect())
         bg.setBrush(QBrush(QColor(0, 0, 0, 180)))
         bg.setPen(QPen(Qt.PenStyle.NoPen))
 
-        # Umiestni nad objekt
         pos = item.sceneBoundingRect().topLeft()
         label.setPos(pos.x(), pos.y() - 20)
         bg.setPos(pos.x(), pos.y() - 20)
@@ -399,19 +400,24 @@ class MainWindow(QMainWindow):
 
         self.view.scene.addItem(bg)
         self.view.scene.addItem(label)
-        self._layer_label = label
-        self._layer_bg = bg
 
-        # Automaticky zmizne po 1.5 sekundy
-        from PyQt6.QtCore import QTimer
-        QTimer.singleShot(1500, self._hide_layer_feedback)
+        # Ulož oba ako zoznam — nie jednotlivé atribúty
+        self._layer_feedback_items = [label, bg]
+
+        # Zruš starý timer ak beží
+        if hasattr(self, "_layer_timer") and self._layer_timer:
+            self._layer_timer.stop()
+
+        self._layer_timer = QTimer(self)
+        self._layer_timer.setSingleShot(True)
+        self._layer_timer.timeout.connect(self._hide_layer_feedback)
+        self._layer_timer.start(1500)
 
     def _hide_layer_feedback(self):
-        for attr in ("_layer_label", "_layer_bg"):
-            item = getattr(self, attr, None)
+        for item in getattr(self, "_layer_feedback_items", []):
             if item and item.scene():
                 self.view.scene.removeItem(item)
-            setattr(self, attr, None)
+        self._layer_feedback_items = []
 
     def _bring_forward(self):
         print(f"[layer] selected: {self.view.scene.selectedItems()}")
@@ -446,6 +452,9 @@ class MainWindow(QMainWindow):
     def _show_image(self):
         if not self._image_list:
             return
+        # Skry panely pri prepnutí obrázka
+        self.text_panel.setVisible(False)
+        self.dash_panel.setVisible(False)
 
         path = self._image_list[self._current_idx]
         img = load_image(path)
@@ -488,16 +497,20 @@ class MainWindow(QMainWindow):
         if not save_path:
             return
 
+        # Zmeň príponu podľa nastaveného formátu
+        fmt = self._settings.get("save_format", "jpg")
+        save_path = save_path.with_suffix(f".{fmt}")
+
         img = self.view.render_to_image()
         if img is None:
             self._log("Render zlyhal")
             return
 
-        ext = save_path.suffix.lower()
-        if ext in (".jpg", ".jpeg"):
-            ok = img.save(str(save_path), "JPEG", 100)
+        if fmt == "jpg":
+            quality = self._settings.get("jpeg_quality", 95)
+            ok = img.save(str(save_path), "JPEG", quality)
         else:
-            ok = img.save(str(save_path))
+            ok = img.save(str(save_path), "PNG")
 
         if ok:
             self._log(f"Uložené: {save_path}")
@@ -519,6 +532,18 @@ class MainWindow(QMainWindow):
             folder.mkdir(exist_ok=True)
             return folder / src.name
 
+    def _save_settings(self):
+        s = QSettings()
+        s.setValue("app_settings", self._settings)
+
+    def _load_settings(self):
+        s = QSettings()
+        saved = s.value("app_settings")
+        if saved:
+            self._settings = {**SETTINGS_DEFAULTS, **saved}
+        else:
+            self._settings = dict(SETTINGS_DEFAULTS)
+
     # =========================================================
     # YOLO
     # =========================================================
@@ -535,13 +560,14 @@ class MainWindow(QMainWindow):
             return
 
         from PyQt6.QtWidgets import QApplication
+        from items.yolo_box import YoloBox
+        from PyQt6.QtCore import QRectF
 
-        # Feedback — načítavanie modelu (len pri prvom volaní)
         if self._detector is None:
             self._log("YOLO: načítavam model...")
             self.setWindowTitle(f"{self.windowTitle()} — načítavam model...")
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            QApplication.processEvents()  # ← prekreslí UI pred blokujúcim načítaním
+            QApplication.processEvents()
 
         path = self._image_list[self._current_idx]
         img = load_image(path)
@@ -551,20 +577,20 @@ class MainWindow(QMainWindow):
 
         try:
             detector = self._get_detector()
-            detections = detector.detect(img)
+            detections = detector.detect(
+                img,
+                conf_threshold=self._settings.get("yolo_conf", 0.25)
+            )
         except Exception as e:
             self._log(f"YOLO chyba: {e}")
             QApplication.restoreOverrideCursor()
-            # Obnov titulok
             self.setWindowTitle(f"YOLO3 — {path}")
             return
         finally:
             QApplication.restoreOverrideCursor()
 
-        # Obnov titulok
         self.setWindowTitle(f"YOLO3 — {path}")
 
-        from items.yolo_box import YoloBox
         # Zmaž staré boxy
         for item in self.view.scene.items():
             if isinstance(item, YoloBox):
@@ -572,7 +598,6 @@ class MainWindow(QMainWindow):
 
         foto_scale = self._settings.get("yolo_foto_scale", 2.4)
         count = 0
-        from PyQt6.QtCore import QRectF
         for det in detections:
             x1, y1, x2, y2 = det["bbox"]
             label = det["label"]
@@ -597,6 +622,16 @@ class MainWindow(QMainWindow):
         if dlg.exec():
             self._settings = dlg.get_settings()
             self._tm.bezier_radius = self._settings.get("bezier_radius", 3)
+            self._tm.set_antialiasing(self._settings.get("antialiasing", True))
+
+            # Farba pozadia
+            from PyQt6.QtGui import QColor, QBrush
+            self.view.scene.setBackgroundBrush(
+                QBrush(QColor(self._settings.get("bg_color", "#3c3c3c")))
+            )
+
+            self._save_settings()
+            self._log("Nastavenia uložené")
 
     # =========================================================
     # GEOMETRIA OKNA
@@ -613,4 +648,5 @@ class MainWindow(QMainWindow):
         s = QSettings()
         s.setValue("geometry", self.saveGeometry())
         s.setValue("windowState", self.saveState())
+        self._save_settings() # uloží nastavenia
         super().closeEvent(event)

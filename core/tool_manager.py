@@ -119,7 +119,8 @@ class ToolManager(QObject):
         self.log(f"[Tool] {tool_name or 'MOUSE'}")
 
     def reset(self):
-        """Volá sa pri načítaní nového obrázka."""
+        if self._current_tool_obj and hasattr(self._current_tool_obj, "on_deactivate"):
+            self._current_tool_obj.on_deactivate(self)
         self._clear_preview()
 
     # =====================
@@ -178,13 +179,18 @@ class ToolManager(QObject):
     # =====================
 
     def _clear_preview(self):
-        """Odstráni všetky dočasné body a preview čiary zo scény."""
         for pt in self.current_poly_points:
-            if pt.scene():
-                self.view.scene.removeItem(pt)
+            try:
+                if pt.scene():
+                    self.view.scene.removeItem(pt)
+            except RuntimeError:
+                pass
         for line in self.preview_lines:
-            if line.scene():
-                self.view.scene.removeItem(line)
+            try:
+                if line.scene():
+                    self.view.scene.removeItem(line)
+            except RuntimeError:
+                pass
         self.current_poly_points.clear()
         self.preview_lines.clear()
 

@@ -160,14 +160,20 @@ class PolycurveTool(BaseTool):
             tm.view.scene.removeItem(pt)
         self._update_preview(tm)
 
-    def _cleanup_points(self, tm: "ToolManager"):
+    def _cleanup_points(self, tm):
         for pt in tm.current_poly_points:
-            if pt.scene():
-                tm.view.scene.removeItem(pt)
+            try:
+                if pt.scene():
+                    tm.view.scene.removeItem(pt)
+            except RuntimeError:
+                pass
         tm.current_poly_points.clear()
         for line in tm.preview_lines:
-            if line.scene():
-                tm.view.scene.removeItem(line)
+            try:
+                if line.scene():
+                    tm.view.scene.removeItem(line)
+            except RuntimeError:
+                pass
         tm.preview_lines.clear()
 
     def _make_item(self, tm: "ToolManager", path: QPainterPath) -> AAPathItem:

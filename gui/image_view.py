@@ -45,17 +45,20 @@ class ImageView(QGraphicsView):
 
     def set_image(self, cv_img):
         from utils.image_utils import cv2_to_qpixmap
+
+        # Najprv uprac nástroje a undo — pred scene.clear()
+        if self.tool_manager:
+            self.tool_manager.undo_stack.clear()
+            self.tool_manager.reset()
+
         self.scene.clear()
-        # Tmavé pozadie — hranica obrázka je hneď viditeľná
         self.scene.setBackgroundBrush(QBrush(QColor(60, 60, 60)))
+
         pixmap = cv2_to_qpixmap(cv_img)
         self.pixmap_item = self.scene.addPixmap(pixmap)
-        self.pixmap_item.setZValue(-1)       # vždy na pozadí
-        self.scene.setSceneRect(QRectF(pixmap.rect()))  # scéna = veľkosť obrázka
+        self.pixmap_item.setZValue(-1)
+        self.scene.setSceneRect(QRectF(pixmap.rect()))
         self.fit_image()
-
-        if self.tool_manager:
-            self.tool_manager.reset()
 
     def fit_image(self):
         if self.pixmap_item:

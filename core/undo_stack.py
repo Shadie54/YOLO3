@@ -35,27 +35,27 @@ class UndoStack(QObject):
         self.changed.emit()
 
     def undo(self):
-        """Vráť poslednú akciu späť."""
         if not self._undo:
             return
         item = self._undo.pop()
         self._redo.append(item)
-
-        if item.scene():
-            self._scene.removeItem(item)
-
+        try:
+            if item.scene():
+                self._scene.removeItem(item)
+        except RuntimeError:
+            pass
         self.changed.emit()
 
     def redo(self):
-        """Zopakuj poslednú vrátenú akciu."""
         if not self._redo:
             return
         item = self._redo.pop()
         self._undo.append(item)
-
-        if not item.scene():
-            self._scene.addItem(item)
-
+        try:
+            if not item.scene():
+                self._scene.addItem(item)
+        except RuntimeError:
+            pass
         self.changed.emit()
 
     def clear(self):

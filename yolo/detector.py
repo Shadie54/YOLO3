@@ -27,6 +27,7 @@ class YoloDetector:
             raise RuntimeError(f"Chyba načítania YOLO modelu: {e}\nCesta: {self._model_path}")
         self._names = self._model.names
 
+    @staticmethod
     def _check_dependencies():
         import importlib.metadata as meta
         required = {
